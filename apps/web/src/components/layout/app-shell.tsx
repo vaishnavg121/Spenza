@@ -86,7 +86,10 @@ export function AppShell({ children, userName }: AppShellProps) {
             </div>
             <div className="flex min-w-0 items-center gap-3">
               <NotificationCenter />
-              <span className="hidden max-w-48 truncate text-sm font-medium sm:inline">{userName}</span>
+              <Link href="/dashboard/profile" className="flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring" aria-label="Spenza profile">
+                <span className="hidden max-w-40 truncate sm:inline">{userName}</span>
+                <span className="sm:hidden">Profile</span>
+              </Link>
               <UserButton />
             </div>
           </div>

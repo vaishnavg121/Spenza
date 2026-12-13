@@ -1,3 +1,101 @@
+"use client";
+
 import { UserProfile } from "@clerk/nextjs";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { PROFILE_AVATARS, UpdateProfileSchema, type Profile, type UpdateProfileInput } from "@spenza/contracts/profile";
+import { useState, type FormEvent } from "react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/layout/page-header";
-export default function ProfilePage() { return <div className="space-y-6"><PageHeader title="Profile" description="Manage your account details and session." /><UserProfile routing="hash" /></div>; }
+import { Skeleton } from "@/components/ui/skeleton";
+import { fetchProfileApi, updateProfileApi } from "@/lib/api-profile";
+
+const avatarLabels = ["Initials", "Coral", "Teal", "Indigo"] as const;
+
+function ProfileForm({ profile }: { profile: Profile }) {
+  const queryClient = useQueryClient();
+  const [name, setName] = useState(profile.name);
+  const [avatar, setAvatar] = useState<UpdateProfileInput["avatar"]>();
+  const [validationError, setValidationError] = useState<string>();
+  const currentAvatar = avatar === undefined ? profile.avatar : avatar;
+  const save = useMutation({
+    mutationFn: updateProfileApi,
+    onSuccess(updated) {
+      queryClient.setQueryData(["profile"], updated);
+      setName(updated.name);
+      setAvatar(undefined);
+    },
+  });
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setValidationError(undefined);
+    const result = UpdateProfileSchema.safeParse({ name, avatar });
+    if (!result.success) {
+      setValidationError(result.error.issues[0]?.message);
+      return;
+    }
+    save.mutate(result.data);
+  }
+
+  return (
+    <Card>
+      <CardHeader><CardTitle>Spenza profile</CardTitle></CardHeader>
+      <CardContent>
+        <form onSubmit={submit} className="space-y-5">
+          <div className="grid gap-2">
+            <label htmlFor="profile-name" className="text-sm font-medium">Display name</label>
+            <Input id="profile-name" autoComplete="nickname" required minLength={2} maxLength={100} value={name} disabled={save.isPending} onChange={(event) => { setName(event.target.value); save.reset(); }} />
+          </div>
+          <fieldset disabled={save.isPending}>
+            <legend className="mb-2 text-sm font-medium">Avatar</legend>
+            <div className="flex flex-wrap gap-2">
+              {[null, ...PROFILE_AVATARS].map((choice, index) => (
+                <label key={avatarLabels[index]} className="cursor-pointer">
+                  <input type="radio" className="peer sr-only" name="avatar" checked={choice === currentAvatar} onChange={() => { setAvatar(choice); save.reset(); }} />
+                  <span className="flex min-w-16 flex-col items-center gap-1 rounded-lg border px-2 py-2 text-xs peer-checked:border-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
+                    <Avatar size="lg" aria-hidden="true">
+                      {choice ? <AvatarImage src={choice} alt="" /> : null}
+                      <AvatarFallback>{name.trim().slice(0, 2).toUpperCase() || "SP"}</AvatarFallback>
+                    </Avatar>
+                    {avatarLabels[index]}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {validationError || save.error ? <p role="alert" className="text-sm text-destructive">{validationError || save.error?.message}</p> : null}
+          {save.isSuccess ? <p role="status" className="text-sm text-muted-foreground">Profile saved.</p> : null}
+          <Button type="submit" disabled={save.isPending || (name.trim() === profile.name && currentAvatar === profile.avatar)}>
+            {save.isPending ? "Saving…" : "Save profile"}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+export default function ProfilePage() {
+  const profile = useQuery({ queryKey: ["profile"], queryFn: fetchProfileApi });
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Profile" />
+      <div className="max-w-xl">
+        {profile.isPending ? <Skeleton className="h-56 w-full" aria-label="Loading profile" /> : null}
+        {profile.isError ? (
+          <div className="space-y-3">
+            <p role="alert" className="text-sm text-destructive">{profile.error.message}</p>
+            <Button variant="outline" onClick={() => void profile.refetch()}>Try again</Button>
+          </div>
+        ) : null}
+        {profile.data ? <ProfileForm key={profile.data.id} profile={profile.data} /> : null}
+      </div>
+      <section aria-label="Sign-in and security" className="min-w-0">
+        <UserProfile routing="hash" />
+      </section>
+    </div>
+  );
+}

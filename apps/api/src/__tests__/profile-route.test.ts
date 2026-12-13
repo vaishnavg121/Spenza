@@ -85,10 +85,23 @@ describe("profile routes", () => {
       (await request(app()).patch("/v1/me").send({ name: "Grace" })).status
     ).toBe(200));
 
+  it("persists an approved avatar and exposes it in the profile response", async () => {
+    const avatar = "/avatars/teal.png";
+    repository.updateProfile.mockResolvedValue({ ...user, image: avatar });
+
+    const response = await request(app()).patch("/v1/me").send({ avatar });
+
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(response.body.data.avatar).toBe(avatar);
+    expect(repository.updateProfile).toHaveBeenCalledWith(user.id, { image: avatar });
+  });
+
   it.each([
     { id: "x" },
     { clerkSubjectId: "x" },
     { email: "x@y.com" },
+    { avatar: "https://example.test/third-party.png" },
     { unknown: "x" },
   ])("rejects forbidden fields", async (body) =>
     expect((await request(app()).patch("/v1/me").send(body)).status).toBe(400)

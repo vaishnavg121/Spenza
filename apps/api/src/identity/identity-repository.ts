@@ -4,14 +4,16 @@ export type EditableProfile = Pick<User, "name" | "username" | "phone" | "curren
 export interface IdentityRepository {
   findByClerkSubjectId(subject: string): Promise<User | null>;
   findLegacyCandidatesByEmail(email: string): Promise<User[]>;
-  createUser(input: Pick<User, "id" | "name" | "email" | "clerkSubjectId">): Promise<User>;
+  createUser(input: Pick<User, "id" | "name" | "email" | "clerkSubjectId" | "emailVerified">): Promise<User>;
   updateProfile(userId: string, input: Partial<EditableProfile>): Promise<User>;
 }
 
 export function createPrismaIdentityRepository(prisma: PrismaClient): IdentityRepository {
   return {
     findByClerkSubjectId: (clerkSubjectId) => prisma.user.findUnique({ where: { clerkSubjectId } }),
-    findLegacyCandidatesByEmail: (email) => prisma.user.findMany({ where: { email, clerkSubjectId: null } }),
+    findLegacyCandidatesByEmail: (email) => prisma.user.findMany({
+      where: { email: { equals: email, mode: "insensitive" }, clerkSubjectId: null },
+    }),
     createUser: (data) => prisma.user.create({ data }),
     updateProfile: (id, data) => prisma.user.update({ where: { id }, data }),
   };

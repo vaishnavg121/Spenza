@@ -1,11 +1,22 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useAuth } from "@clerk/nextjs";
 import { Toaster } from "@/components/ui/sonner";
 import { PwaManager } from "@/components/pwa/pwa-manager";
 
 export function Providers({ children }: { children: React.ReactNode }) {
+  const { isLoaded, sessionId } = useAuth();
+
+  return (
+    <SessionQueryProvider key={isLoaded ? sessionId ?? "signed-out" : "loading"}>
+      {children}
+    </SessionQueryProvider>
+  );
+}
+
+function SessionQueryProvider({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -16,6 +27,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
         },
       })
   );
+
+  useEffect(() => () => queryClient.clear(), [queryClient]);
 
   return (
     <QueryClientProvider client={queryClient}>

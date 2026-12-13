@@ -37,15 +37,15 @@ The configured checkout at `C:\Users\gvnag\Documents\Spenza` was clean and match
 | `pnpm --filter @spenza/web test:e2e` | PASS | 4 tests of the public homepage and signed-out dashboard redirect in desktop Chrome and emulated mobile Chrome against Spenza on port 3001. |
 | Disposable PostgreSQL schema startup | PASS | Prisma applied the current schema to the loopback-only test database with `db push`. |
 | Empty PostgreSQL migration rehearsal | PASS | The original chain failed with P3018/42P01. Added a historical baseline and the missing additive receipt/notification SQL. All five migrations succeeded against an empty schema, and the new forward migration also succeeded against a schema already on the preceding revision. Prisma found no model-level schema drift in either schema. |
-| Real authentication and multi-user verification | NOT VERIFIED | Local smoke tests establish routing and denied guest access. Live registration, authenticated requests, and persistence require separate evidence. |
+| Real authentication and multi-user verification | PARTIAL | Five disposable Clerk development accounts established real browser sessions using Clerk sign-in tokens. Verified Clerk JWTs mapped to distinct PostgreSQL users. Guest invitation routing, mobile acceptance, mobile profile persistence, refresh and sign-out passed. The browser registration form did not progress past the provider challenge, and Google sign-in and recovery remain unverified. |
 
 ## Milestone gates
 
 | Milestone | State |
 | --- | --- |
 | R1 restore and baseline | Verified locally, including fresh migration replay. Production-shaped data, recorded historical migrations, and restores remain to be reconciled. |
-| R2 authentication and account | In review. `/login` redirect passes. Session, invitation, verified identity, and account-scope behavior require separate evidence. |
-| R3 feature and financial verification | Source inventory entered in the [feature matrix](FEATURE_VERIFICATION_MATRIX.md). Real cross-user and financial persistence verification remains open. |
+| R2 authentication and account | Verified primary Clerk email is required for identity resolution. Account session transitions discard private query data. Mobile profile and avatar persistence passed in the authenticated browser. Normal signup, email verification, login, recovery, Google, and physical-device/PWA sessions are open. |
+| R3 feature and financial verification | Four split methods with two payers, exact independent allocations, idempotent replay, database persistence, unauthorized reads, concurrent edit, void, partial repayment and reversal passed via the local API using real browser JWTs. See the [feature matrix](FEATURE_VERIFICATION_MATRIX.md) for open checks. |
 | R4 UI and UX | NOT VERIFIED. Baseline smoke evidence covers the public homepage. |
 | R5 PWA, performance and accessibility | NOT VERIFIED. |
 | R6 Vercel and backend | BLOCKED for production. The existing backend, suspended database and existing receipt bucket are identified. |

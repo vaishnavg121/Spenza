@@ -21,15 +21,22 @@ export class IdentityService {
   constructor(private readonly repository: IdentityRepository) {}
   async resolve(identity: TrustedClerkIdentity): Promise<IdentityResolution> {
     let existing: User | null;
-    try { existing = await this.repository.findByClerkSubjectId(identity.clerkSubjectId); } catch (err) { throw new IdentityRepositoryError(err instanceof Error ? err.message : "Database error finding user by Clerk subject ID"); }
+    try { existing = await this.repository.findByClerkSubjectId(identity.clerkSubjectId); } catch { throw new IdentityRepositoryError(); }
     if (existing) return { kind: "resolved", user: existing };
     let candidates: User[];
-    try { candidates = await this.repository.findLegacyCandidatesByEmail(identity.primaryVerifiedEmail); } catch (err) { throw new IdentityRepositoryError(err instanceof Error ? err.message : "Database error finding legacy candidates"); }
+    try { candidates = await this.repository.findLegacyCandidatesByEmail(identity.primaryVerifiedEmail); } catch { throw new IdentityRepositoryError(); }
     if (candidates.length > 0) return { kind: "legacy-reconciliation-required" };
     try {
-      return { kind: "resolved", user: await this.repository.createUser({ id: randomUUID(), clerkSubjectId: identity.clerkSubjectId, email: identity.primaryVerifiedEmail, name: identity.displayName?.trim() || "Spenza user" }) };
+      const user = await this.repository.createUser({
+        id: randomUUID(),
+        clerkSubjectId: identity.clerkSubjectId,
+        email: identity.primaryVerifiedEmail,
+        emailVerified: true,
+        name: identity.displayName?.trim() || "Spenza user",
+      });
+      return { kind: "resolved", user };
     } catch (error) {
-      if (!isUniqueViolation(error)) throw new IdentityRepositoryError(error instanceof Error ? error.message : "Database error creating user");
+      if (!isUniqueViolation(error)) throw new IdentityRepositoryError();
       const raced = await this.repository.findByClerkSubjectId(identity.clerkSubjectId);
       if (raced) return { kind: "resolved", user: raced };
       throw new IdentityConflictError();
