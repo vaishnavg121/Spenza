@@ -4,6 +4,16 @@ import { apiFetch, apiFetchPage } from "./api-client";
 describe("API response handling", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("rejects offline writes before sending a request", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+
+    await expect(apiFetch("/v1/groups/group_1/expenses", { method: "POST" }, "test-token")).rejects.toThrow("offline");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("unwraps a single-resource success envelope", async () => {

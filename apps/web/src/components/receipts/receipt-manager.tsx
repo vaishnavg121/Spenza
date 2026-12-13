@@ -10,6 +10,7 @@ import {
   uploadReceiptBinaryApi,
 } from "@/lib/api-receipts";
 import { Button } from "@/components/ui/button";
+import { useOffline } from "@/components/pwa/offline-banner";
 import { toast } from "sonner";
 import { ImageIcon, Loader2, Paperclip } from "lucide-react";
 
@@ -23,21 +24,32 @@ const ALLOWED_RECEIPT_TYPES = new Set(["image/jpeg", "image/png", "image/webp"])
 
 export function ReceiptManager({ groupId, expenseId }: ReceiptManagerProps) {
   const [isUploading, setIsUploading] = useState(false);
+  const [openingId, setOpeningId] = useState<string | null>(null);
+  const isOffline = useOffline();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
   const receiptQueryKey = ["receipts", groupId, expenseId] as const;
 
-  const { data: receipts = [], isLoading } = useQuery({
+  const { data: receipts = [], isLoading, isError, refetch } = useQuery({
     queryKey: receiptQueryKey,
     queryFn: () => listExpenseReceiptsApi(groupId, expenseId),
   });
-  const receiptUrls = useQuery({
-    queryKey: ["receipt-urls", groupId, expenseId, ...receipts.map((receipt) => receipt.id)],
-    queryFn: async () => Object.fromEntries(
-      await Promise.all(receipts.map(async (receipt) => [receipt.id, (await getReceiptUrlApi(groupId, receipt.id)).url] as const)),
-    ),
-    enabled: receipts.length > 0,
-  });
+
+  async function openReceipt(receiptId: string) {
+    const viewer = window.open("about:blank", "_blank");
+    if (viewer) viewer.opener = null;
+    setOpeningId(receiptId);
+    try {
+      const { url } = await getReceiptUrlApi(groupId, receiptId);
+      if (viewer && !viewer.closed) viewer.location.replace(url);
+      else window.location.assign(url);
+    } catch (error) {
+      viewer?.close();
+      toast.error(error instanceof Error ? error.message : "Could not open the receipt");
+    } finally {
+      setOpeningId(null);
+    }
+  }
 
   async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -64,7 +76,6 @@ export function ReceiptManager({ groupId, expenseId }: ReceiptManagerProps) {
       await uploadReceiptBinaryApi(uploadRequest, file);
       await finalizeUploadApi(groupId, uploadRequest.id);
       await queryClient.invalidateQueries({ queryKey: receiptQueryKey });
-      await queryClient.invalidateQueries({ queryKey: ["receipt-urls", groupId, expenseId] });
       await queryClient.invalidateQueries({ queryKey: ["expenses", groupId] });
       toast.success("Receipt attached");
     } catch (error) {
@@ -89,30 +100,25 @@ export function ReceiptManager({ groupId, expenseId }: ReceiptManagerProps) {
         size="sm"
         className="h-8 text-xs text-muted-foreground"
         onClick={() => fileInputRef.current?.click()}
-        disabled={isUploading}
+        disabled={isUploading || isOffline}
       >
         {isUploading ? <Loader2 className="mr-2 h-3 w-3 animate-spin" /> : <Paperclip className="mr-2 h-3 w-3" />}
         {receipts.length > 0 ? "Add another receipt" : "Add Receipt"}
       </Button>
 
       {isLoading ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label="Loading receipts" /> : null}
+      {isError ? <Button variant="ghost" size="sm" onClick={() => void refetch()}>Retry receipts</Button> : null}
       {receipts.map((receipt, index) => (
         <Button
           key={receipt.id}
           variant="ghost"
           size="sm"
           className="h-8 text-xs text-blue-600 dark:text-blue-400"
-          asChild={Boolean(receiptUrls.data?.[receipt.id])}
-          disabled={!receiptUrls.data?.[receipt.id]}
+          onClick={() => void openReceipt(receipt.id)}
+          disabled={isOffline || openingId !== null}
         >
-          {receiptUrls.data?.[receipt.id] ? (
-            <a href={receiptUrls.data[receipt.id]} target="_blank" rel="noopener noreferrer">
-              <ImageIcon className="mr-2 h-3 w-3" />
-              Receipt {index + 1}
-            </a>
-          ) : (
-            <span><Loader2 className="mr-2 inline h-3 w-3 animate-spin" />Receipt {index + 1}</span>
-          )}
+          {openingId === receipt.id ? <Loader2 className="mr-2 size-3 animate-spin" /> : <ImageIcon className="mr-2 size-3" />}
+          Receipt {index + 1}
         </Button>
       ))}
     </div>

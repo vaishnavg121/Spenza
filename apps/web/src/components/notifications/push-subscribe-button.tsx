@@ -15,7 +15,7 @@ export function PushSubscribeButton() {
   const publicVapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !publicVapidKey) return;
 
     // Check initial state
     if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
@@ -35,7 +35,7 @@ export function PushSubscribeButton() {
         });
       });
     }, 0);
-  }, []);
+  }, [publicVapidKey]);
 
   const urlBase64ToUint8Array = (base64String: string) => {
     const padding = '='.repeat((4 - base64String.length % 4) % 4);
@@ -124,6 +124,10 @@ export function PushSubscribeButton() {
 
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
     return null; // Not supported
+  }
+
+  if (!publicVapidKey) {
+    return <p className="px-2 py-1 text-xs text-muted-foreground">Browser push is unavailable. You can still see notifications here.</p>;
   }
 
   return (

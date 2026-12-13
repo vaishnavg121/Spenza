@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { HandCoins } from "lucide-react";
 import { formatMinorUnitCurrency } from "@/lib/money";
+import { useOffline } from "@/components/pwa/offline-banner";
 
 interface SettleUpDialogProps {
   groupId: string;
@@ -42,6 +43,7 @@ export function SettleUpDialog({
   isCurrentUserDebtor,
   isCurrentUserCreditor,
 }: SettleUpDialogProps) {
+  const isOffline = useOffline();
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState(() => initialSettlementAmount(suggestion));
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
@@ -115,7 +117,7 @@ export function SettleUpDialog({
           </div>
         </div>
         <DialogFooter>
-          <Button onClick={() => mutation.mutate()} disabled={mutation.isPending} className="w-full">
+          <Button onClick={() => mutation.mutate()} disabled={mutation.isPending || isOffline} className="w-full">
             {mutation.isPending ? "Recording..." : "Record Payment"}
           </Button>
         </DialogFooter>

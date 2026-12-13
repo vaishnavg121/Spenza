@@ -45,6 +45,10 @@ export class GroupService {
       throw new ForbiddenError("Only group administrators can update group details");
     }
 
+    if (data.currency !== undefined && data.currency !== group.currency) {
+      throw new ConflictError("A group’s currency is fixed when it’s created.", "GROUP_CURRENCY_IMMUTABLE");
+    }
+
     const updated = await this.repository.updateGroup(groupId, data);
     return this.serializeGroup(updated);
   }

@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchSettlementsApi, reverseSettlementApi } from "@/lib/api-settlements";
 import { formatMinorUnitCurrency } from "@/lib/money";
+import { useOffline } from "@/components/pwa/offline-banner";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
@@ -21,6 +22,7 @@ interface SettlementHistoryProps {
 }
 
 export function SettlementHistory({ groupId, members, currentUserId }: SettlementHistoryProps) {
+  const isOffline = useOffline();
   const queryClient = useQueryClient();
   const [reversingId, setReversingId] = useState<string | null>(null);
   
@@ -114,7 +116,7 @@ export function SettlementHistory({ groupId, members, currentUserId }: Settlemen
                   setReversingId(settlement.id);
                   reverseMutation.mutate(settlement.id);
                 }}
-                disabled={reverseMutation.isPending || reversingId !== null}
+                disabled={isOffline || reverseMutation.isPending || reversingId !== null}
                 className="ml-auto text-destructive border-destructive/30 hover:bg-destructive/10"
               >
                 <RotateCcw className="mr-2 h-4 w-4" />

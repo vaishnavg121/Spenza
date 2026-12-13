@@ -5,6 +5,11 @@ async function apiRequest(
   options: RequestInit = {},
   explicitToken?: string | null
 ): Promise<unknown> {
+  const method = (options.method ?? "GET").toUpperCase();
+  if (method !== "GET" && method !== "HEAD" && typeof navigator !== "undefined" && navigator.onLine === false) {
+    throw new Error("You’re offline. Reconnect and try again to save changes.");
+  }
+
   const url = new URL(path.startsWith("/") ? path : `/${path}`, API_BASE_URL);
 
   // Security check: Only attach Authorization header if targeting configured API origin

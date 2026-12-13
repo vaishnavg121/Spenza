@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CreateUploadRequestSchema } from "@spenza/contracts";
 import type { GroupMember } from "@prisma/client";
 import { ReceiptService } from "../receipts/receipt-service.js";
@@ -80,9 +80,25 @@ function uploadToken(url: string): string {
 }
 
 describe("ReceiptService", () => {
+  it("sends the required signed upload headers to the client", async () => {
+    const { storage, service } = setup();
+    const headers = { "x-goog-content-length-range": "12,12" };
+    vi.spyOn(storage, "generateUploadUrl").mockImplementationOnce(async (objectKey) => ({
+      uploadUrl: "https://storage.example.test/upload",
+      method: "PUT",
+      objectKey,
+      headers,
+    }));
+
+    const request = await service.createUploadRequest("user_1", "group_1", {
+      expenseId: "expense_1", contentType: "image/png", sizeBytes: 12,
+    });
+
+    expect(request.headers).toEqual(headers);
+  });
   it("accepts a real local upload, finalizes it, and lists it for the expense", async () => {
     const { receiptRepository, storage, service } = setup();
-    const bytes = Buffer.from("valid-image");
+    const bytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a4x8AAAAASUVORK5CYII=", "base64");
     const request = await service.createUploadRequest("user_1", "group_1", {
       expenseId: "expense_1",
       contentType: "image/png",
@@ -94,6 +110,16 @@ describe("ReceiptService", () => {
     expect(finalized).toMatchObject({ expenseId: "expense_1", status: "READY" });
     expect(await service.listExpenseReceipts("user_1", "group_1", "expense_1")).toEqual([finalized]);
     expect(receiptRepository.receipts).toHaveLength(1);
+  });
+
+  it("does not finalize bytes disguised as an allowed image", async () => {
+    const { storage, service } = setup();
+    const bytes = Buffer.from("not a png");
+    const request = await service.createUploadRequest("user_1", "group_1", {
+      expenseId: "expense_1", contentType: "image/png", sizeBytes: bytes.byteLength,
+    });
+    expect(storage.acceptUpload(uploadToken(request.uploadUrl), "image/png", bytes)).toEqual({ ok: true });
+    await expect(service.finalizeUpload("user_1", "group_1", request.id)).rejects.toMatchObject({ code: "UPLOAD_VERIFICATION_FAILED" });
   });
 
   it("rejects invalid MIME types and oversized files at the contract boundary", () => {

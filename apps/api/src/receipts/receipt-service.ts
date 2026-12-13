@@ -64,6 +64,7 @@ export class ReceiptService {
       uploadUrl: signedUpload.uploadUrl,
       objectKey: signedUpload.objectKey,
       method: signedUpload.method,
+      headers: signedUpload.headers,
     });
   }
 

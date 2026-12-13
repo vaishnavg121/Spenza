@@ -1,20 +1,14 @@
-const CURRENCY_EXPONENTS = {
-  AUD: 2,
-  CAD: 2,
-  EUR: 2,
-  GBP: 2,
-  INR: 2,
-  SGD: 2,
-  USD: 2,
-} as const;
+import { SUPPORTED_GROUP_CURRENCIES } from "@spenza/contracts/currency";
 
-export type SupportedCurrency = keyof typeof CURRENCY_EXPONENTS;
+export type SupportedCurrency = (typeof SUPPORTED_GROUP_CURRENCIES)[number];
+
+const supportedCurrencies: ReadonlySet<string> = new Set(SUPPORTED_GROUP_CURRENCIES);
 
 export function currencyExponent(currency: string): number {
-  if (!(currency in CURRENCY_EXPONENTS)) {
+  if (!supportedCurrencies.has(currency)) {
     throw new Error("Unsupported currency");
   }
-  return CURRENCY_EXPONENTS[currency as SupportedCurrency];
+  return 2;
 }
 
 export function parseMajorAmount(value: string, currency: string): bigint {

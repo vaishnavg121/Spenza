@@ -5,6 +5,7 @@ export interface SignedUpload {
   uploadUrl: string;
   method: string;
   objectKey: string;
+  headers?: { "x-goog-content-length-range": string; "x-goog-if-generation-match"?: "0" };
 }
 
 export interface StorageAdapter {
@@ -12,6 +13,19 @@ export interface StorageAdapter {
   generateDownloadUrl(objectKey: string): Promise<string>;
   deleteObject(objectKey: string): Promise<void>;
   verifyObjectMetadata(objectKey: string, expectedContentType: string, expectedSizeBytes: number): Promise<boolean>;
+}
+
+function matchesImageSignature(bytes: Buffer, contentType: string): boolean {
+  switch (contentType) {
+    case "image/png":
+      return bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"));
+    case "image/jpeg":
+      return bytes.subarray(0, 3).equals(Buffer.from("ffd8ff", "hex"));
+    case "image/webp":
+      return bytes.length >= 12 && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP";
+    default:
+      return false;
+  }
 }
 
 export class MockStorageAdapter implements StorageAdapter {
@@ -55,7 +69,8 @@ export class MockStorageAdapter implements StorageAdapter {
   async verifyObjectMetadata(objectKey: string, expectedContentType: string, expectedSizeBytes: number): Promise<boolean> {
     const obj = this.objects.get(objectKey);
     if (!obj) return false;
-    return obj.contentType === expectedContentType && obj.bytes.byteLength === expectedSizeBytes;
+    return obj.contentType === expectedContentType && obj.bytes.byteLength === expectedSizeBytes &&
+      matchesImageSignature(obj.bytes, expectedContentType);
   }
 
   acceptUpload(
@@ -104,21 +119,24 @@ export class GcsStorageAdapter implements StorageAdapter {
   async generateUploadUrl(objectKey: string, contentType: string, sizeBytes: number): Promise<SignedUpload> {
     const bucket = this.storage.bucket(this.bucketName);
     const file = bucket.file(objectKey);
+    const headers = {
+      "x-goog-content-length-range": `${sizeBytes},${sizeBytes}`,
+      "x-goog-if-generation-match": "0",
+    } as const;
 
     const [uploadUrl] = await file.getSignedUrl({
       version: 'v4',
       action: 'write',
       expires: Date.now() + 15 * 60 * 1000, // 15 minutes
       contentType,
-      extensionHeaders: {
-        'x-goog-content-length-range': `0,${sizeBytes}`,
-      },
+      extensionHeaders: headers,
     });
 
     return {
       uploadUrl,
       method: "PUT",
       objectKey,
+      headers,
     };
   }
 
@@ -158,7 +176,9 @@ export class GcsStorageAdapter implements StorageAdapter {
       const actualSize = actualSizeStr ? parseInt(String(actualSizeStr), 10) : 0;
       const actualType = metadata.contentType;
       
-      return actualSize === expectedSizeBytes && actualType === expectedContentType;
+      if (actualSize !== expectedSizeBytes || actualType !== expectedContentType) return false;
+      const [prefix] = await file.download({ start: 0, end: 11, validation: false });
+      return matchesImageSignature(prefix, expectedContentType);
     } catch (error: any) {
       if (error.code === 404) return false;
       throw error;

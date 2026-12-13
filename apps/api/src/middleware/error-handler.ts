@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { ZodError } from "zod";
 import { ApiErrorEnvelope, ApiErrorDetail } from "@spenza/contracts";
 import { AppError } from "../errors/app-error.js";
-import { logger } from "../lib/logger.js";
+import { logger, safeRequestPath } from "../lib/logger.js";
 
 export function errorHandler(
   err: Error,
@@ -75,7 +75,7 @@ export function errorHandler(
     return res.status(400).json(envelope);
   }
 
-  logger.error({ err, requestId, path: req.path }, "Unhandled application error");
+  logger.error({ errorType: err.name, requestId, path: safeRequestPath(req.path) }, "Unhandled application error");
 
   const internalEnvelope: ApiErrorEnvelope = {
     error: {

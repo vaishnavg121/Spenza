@@ -1,14 +1,15 @@
-import { currentUser } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
+import type { Metadata } from "next";
 import { AppShell } from "@/components/layout/app-shell";
+
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default async function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const user = await currentUser();
+  await auth.protect();
 
-  return (
-    <AppShell userName={user?.fullName ?? user?.primaryEmailAddress?.emailAddress ?? "Spenza user"}>{children}</AppShell>
-  );
+  return <AppShell>{children}</AppShell>;
 }

@@ -22,7 +22,7 @@ export class IdentityService {
   async resolve(identity: TrustedClerkIdentity): Promise<IdentityResolution> {
     let existing: User | null;
     try { existing = await this.repository.findByClerkSubjectId(identity.clerkSubjectId); } catch { throw new IdentityRepositoryError(); }
-    if (existing) return { kind: "resolved", user: existing };
+    if (existing) return this.resolveExisting(existing, identity.primaryVerifiedEmail);
     let candidates: User[];
     try { candidates = await this.repository.findLegacyCandidatesByEmail(identity.primaryVerifiedEmail); } catch { throw new IdentityRepositoryError(); }
     if (candidates.length > 0) return { kind: "legacy-reconciliation-required" };
@@ -38,8 +38,22 @@ export class IdentityService {
     } catch (error) {
       if (!isUniqueViolation(error)) throw new IdentityRepositoryError();
       const raced = await this.repository.findByClerkSubjectId(identity.clerkSubjectId);
-      if (raced) return { kind: "resolved", user: raced };
+      if (raced) return this.resolveExisting(raced, identity.primaryVerifiedEmail);
       throw new IdentityConflictError();
+    }
+  }
+
+  private async resolveExisting(user: User, email: string): Promise<IdentityResolution> {
+    if (user.email === email && user.emailVerified) return { kind: "resolved", user };
+    try {
+      if (user.email !== email && (await this.repository.findLegacyCandidatesByEmail(email)).length > 0) {
+        return { kind: "legacy-reconciliation-required" };
+      }
+      const updated = await this.repository.syncVerifiedEmail(user.id, email);
+      return { kind: "resolved", user: updated };
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new IdentityConflictError();
+      throw new IdentityRepositoryError();
     }
   }
 }

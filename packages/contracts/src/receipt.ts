@@ -26,6 +26,10 @@ export const UploadRequestResponseSchema = z.object({
   uploadUrl: z.string(),
   objectKey: z.string(),
   method: z.string(),
+  headers: z.object({
+    "x-goog-content-length-range": z.string(),
+    "x-goog-if-generation-match": z.literal("0").optional(),
+  }).optional(),
 }).strict();
 
 export const FinalizeUploadSchema = z.object({}).strict();

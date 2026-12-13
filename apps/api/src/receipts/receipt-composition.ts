@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../lib/prisma.js";
 import { PrismaReceiptRepository } from "./receipt-repository.js";
 import { ReceiptService } from "./receipt-service.js";
 import { PrismaGroupRepository } from "../groups/group-repository.js";
@@ -6,7 +6,6 @@ import { MockStorageAdapter, GcsStorageAdapter, StorageAdapter } from "./storage
 import { logger } from "../lib/logger.js";
 import { env } from "../config/env.js";
 
-const prisma = new PrismaClient();
 
 function createStorageAdapter(): StorageAdapter {
   const isProduction = env.NODE_ENV === "production";

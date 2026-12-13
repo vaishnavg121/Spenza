@@ -24,6 +24,10 @@ function SessionQueryProvider({ children }: { children: React.ReactNode }) {
           queries: {
             staleTime: 60 * 1000,
           },
+          mutations: {
+            networkMode: "always",
+            retry: false,
+          },
         },
       })
   );

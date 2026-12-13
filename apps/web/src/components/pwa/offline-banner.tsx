@@ -21,9 +21,12 @@ function getServerSnapshot() {
   return false;
 }
 
-export function OfflineBanner() {
-  const isOffline = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+export function useOffline() {
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+}
 
+export function OfflineBanner() {
+  const isOffline = useOffline();
   if (!isOffline) return null;
 
   return (
@@ -34,7 +37,7 @@ export function OfflineBanner() {
     >
       <WifiOff className="h-4 w-4 flex-shrink-0" />
       <span>
-        You are currently offline. Viewing mode active; submitting changes requires internet.
+        You’re offline. Reconnect to save changes.
       </span>
     </div>
   );

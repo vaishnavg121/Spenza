@@ -44,6 +44,7 @@ import {
   createInitialExpenseSplits,
 } from "@/lib/expense-input";
 import { formatMinorUnitToAmount, parseAmountToMinorUnit } from "@/lib/money";
+import { useOffline } from "@/components/pwa/offline-banner";
 
 type Member = {
   id: string;
@@ -65,7 +66,10 @@ function formatBasisPoints(basisPoints: number): string {
 }
 
 export function AddExpenseDialog({ groupId, members, currentUserId, currency = "USD" }: AddExpenseDialogProps) {
+  const isOffline = useOffline();
   const [open, setOpen] = useState(false);
+  const [multiplePayers, setMultiplePayers] = useState(false);
+  const [payerAmounts, setPayerAmounts] = useState<Record<string, string>>({});
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
   const queryClient = useQueryClient();
 
@@ -102,7 +106,11 @@ export function AddExpenseDialog({ groupId, members, currentUserId, currency = "
 
   const mutation = useMutation({
     mutationFn: async (values: z.output<typeof createExpenseApiFormSchema>) => {
-      const payload = buildExpenseInput(values, currency, members.map((member) => member.id));
+      const payers = multiplePayers ? members.flatMap(({ id }) => {
+        const value = payerAmounts[id]?.trim();
+        return value ? [{ userId: id, value }] : [];
+      }) : undefined;
+      const payload = buildExpenseInput({ ...values, payers }, currency, members.map((member) => member.id));
 
       return createExpenseApi(values.groupId, payload, idempotencyKey);
     },
@@ -137,6 +145,8 @@ export function AddExpenseDialog({ groupId, members, currentUserId, currency = "
 
   function handleOpenChange(nextOpen: boolean) {
     if (nextOpen) {
+      setMultiplePayers(false);
+      setPayerAmounts({});
       form.reset({
         groupId,
         title: "",
@@ -202,7 +212,7 @@ export function AddExpenseDialog({ groupId, members, currentUserId, currency = "
                />
             </div>
 
-            <FormField
+            {!multiplePayers ? <FormField
               control={form.control}
               name="payerId"
               render={({ field }) => (
@@ -237,7 +247,23 @@ export function AddExpenseDialog({ groupId, members, currentUserId, currency = "
                   <FormMessage />
                 </FormItem>
               )}
-            />
+            /> : (
+              <fieldset className="space-y-3">
+                <legend className="text-sm font-medium">Paid by</legend>
+                <p className="text-sm text-muted-foreground">Enter what each payer contributed. Leave the other amounts blank.</p>
+                {members.map((member) => (
+                  <label key={member.id} className="grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-3 text-sm">
+                    <span className="truncate">{member.name}</span>
+                    <Input aria-label={`${member.name} paid`} inputMode="decimal" placeholder="0.00" value={payerAmounts[member.id] ?? ""} onChange={(event) => setPayerAmounts((amounts) => ({ ...amounts, [member.id]: event.target.value }))} />
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {members.length > 1 ? (
+              <Button type="button" variant="ghost" onClick={() => setMultiplePayers(!multiplePayers)} aria-expanded={multiplePayers}>
+                {multiplePayers ? "Use one payer" : "More than one payer"}
+              </Button>
+            ) : null}
 
             <FormField
                control={form.control}
@@ -387,7 +413,7 @@ export function AddExpenseDialog({ groupId, members, currentUserId, currency = "
             </div>
 
             <DialogFooter>
-              <Button type="submit" className="w-full sm:w-auto" disabled={mutation.isPending}>
+              <Button type="submit" className="w-full sm:w-auto" disabled={mutation.isPending || isOffline}>
                 {mutation.isPending ? "Adding..." : "Add Expense"}
               </Button>
             </DialogFooter>

@@ -122,15 +122,22 @@ describe("Group & Membership API Endpoints", () => {
 
     const res = await request(app("clerk_user_1"))
       .post("/v1/groups")
-      .send({ name: "Goa Trip", description: "Vacation expenses", currency: "INR" });
+      .send({ name: "Goa Trip", description: "Vacation expenses", currency: "inr" });
 
     expect(res.status).toBe(201);
+    expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(res.body.data.id).toBe("grp_123");
     expect(service.createGroup).toHaveBeenCalledWith("internal_clerk_user_1", {
       name: "Goa Trip",
       description: "Vacation expenses",
       currency: "INR",
     });
+  });
+
+  it.each(["AED", "JPY"])("rejects group creation in an unsupported ledger currency (%s)", async (currency) => {
+    const result = await request(app("clerk_user_1")).post("/v1/groups").send({ name: "Goa Trip", currency });
+    expect(result.status).toBe(400);
+    expect(service.createGroup).not.toHaveBeenCalled();
   });
 
   it("POST /v1/groups rejects malformed payload (400)", async () => {
@@ -242,6 +249,17 @@ describe("Group & Membership API Endpoints", () => {
 
 const actorId = "user_admin";
 const friendId = "user_friend";
+
+it("keeps group currency fixed for ledger consistency", async () => {
+  const repository = new MembershipTestRepository();
+  const service = new GroupService(repository);
+  await expect(service.updateGroup(actorId, "group_1", { currency: "USD" })).rejects.toMatchObject({
+    code: "GROUP_CURRENCY_IMMUTABLE",
+  });
+  await expect(service.updateGroup(actorId, "group_1", { currency: "INR", name: "New name" })).resolves.toMatchObject({
+    name: "New name", currency: "INR",
+  });
+});
 
 function member(userId: string, role: GroupRole): GroupWithMembers["members"][number] {
   return {

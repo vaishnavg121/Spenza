@@ -2,13 +2,13 @@ import "./config/env.js";
 import express from "express";
 import helmet from "helmet";
 import { pinoHttp } from "pino-http";
-import { logger } from "./lib/logger.js";
+import { logger, safeRequestPath } from "./lib/logger.js";
 import { requestIdMiddleware } from "./middleware/request-id.js";
 import { createCorsMiddleware } from "./middleware/cors.js";
 import { apiRateLimiter } from "./middleware/rate-limit.js";
 import { notFoundHandler } from "./middleware/not-found.js";
 import { errorHandler } from "./middleware/error-handler.js";
-import { healthRouter } from "./routes/health.js";
+import { createReadinessRouter, healthRouter } from "./routes/health.js";
 import { clerkMiddleware } from "@clerk/express";
 import { profileRouter } from "./routes/profile.js";
 import { groupRouter } from "./routes/groups.js";
@@ -37,9 +37,13 @@ export function createApp(): express.Application {
     pinoHttp({
       logger,
       autoLogging: {
-        ignore: (req) => req.url === "/health" || req.url === "/v1/health",
+        ignore: (req) => ["/health", "/v1/health", "/health/ready"].includes(req.url ?? ""),
       },
       genReqId: (req) => (req as express.Request).id || "unknown",
+      serializers: {
+        req: (req) => ({ id: req.id, method: req.method, path: safeRequestPath(req.url) }),
+        res: (res) => ({ statusCode: res.statusCode }),
+      },
     })
   );
 
@@ -58,6 +62,7 @@ export function createApp(): express.Application {
 
   // 7. Routes
   app.use(healthRouter);
+  app.use(createReadinessRouter());
   app.use(profileRouter);
   app.use(groupRouter);
   app.use(groupInviteRouter);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SUPPORTED_GROUP_CURRENCIES } from "@spenza/contracts/currency";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -38,10 +39,8 @@ import { PlusCircle } from "lucide-react";
 const formSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
   description: z.string().optional(),
-  currency: z.string(),
+  currency: z.enum(SUPPORTED_GROUP_CURRENCIES),
 });
-
-const CURRENCIES = ["USD", "EUR", "GBP", "INR", "AED", "JPY", "SGD", "AUD", "CAD"];
 
 export function CreateGroupDialog() {
   const [open, setOpen] = useState(false);
@@ -120,14 +119,14 @@ export function CreateGroupDialog() {
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Currency</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value ?? "USD"}>
+                  <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder="Select currency" />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {CURRENCIES.map((c) => (
+                      {SUPPORTED_GROUP_CURRENCIES.map((c) => (
                         <SelectItem key={c} value={c}>
                           {c}
                         </SelectItem>

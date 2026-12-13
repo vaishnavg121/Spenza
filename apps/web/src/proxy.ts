@@ -1,8 +1,8 @@
-import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { clerkMiddleware } from "@clerk/nextjs/server";
 
-const isDashboardRoute = createRouteMatcher(["/dashboard(.*)"]);
 export default clerkMiddleware(async (auth, request) => {
-  if (isDashboardRoute(request)) await auth.protect();
+  const path = request.nextUrl.pathname;
+  if (path === "/dashboard" || path.startsWith("/dashboard/")) await auth.protect();
 }, {
   signInUrl: "/login",
   signUpUrl: "/signup",

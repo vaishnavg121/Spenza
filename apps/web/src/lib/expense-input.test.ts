@@ -34,6 +34,15 @@ describe("expense dialog input construction", () => {
     expect(input.payers).toEqual([{ userId: "user_b", amountMinor: "10000" }]);
   });
 
+  it("conserves the total when two members paid", () => {
+    const payers = [{ userId: "user_a", value: "70.01" }, { userId: "user_b", value: "29.99" }];
+    expect(buildExpenseInput(draft({ payers }), "INR", memberIds).payers).toEqual([
+      { userId: "user_a", amountMinor: "7001" },
+      { userId: "user_b", amountMinor: "2999" },
+    ]);
+    expect(() => buildExpenseInput(draft({ payers: [payers[0]] }), "INR", memberIds)).toThrow("add up to the expense total");
+  });
+
   it("collects an equal split across both selected members", () => {
     const input = buildExpenseInput(draft(), "INR", memberIds);
 

@@ -24,7 +24,7 @@ export async function uploadReceiptBinaryApi(request: UploadRequestResponse, fil
   const response = await fetch(resolveStorageUrl(request.uploadUrl), {
     method: request.method,
     body: file,
-    headers: { "Content-Type": file.type },
+    headers: { "Content-Type": file.type, ...request.headers },
   });
   if (!response.ok) {
     throw new Error("Receipt storage upload failed");

@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { fetchExpenseByIdApi, updateExpenseApi, voidExpenseApi } from "@/lib/api-expenses";
 import { formatMinorUnitCurrency, formatMinorUnitToAmount, parseAmountToMinorUnit } from "@/lib/money";
 import { ReceiptManager } from "@/components/receipts/receipt-manager";
+import { useOffline } from "@/components/pwa/offline-banner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -125,6 +126,7 @@ function ExpensePosition({ expense, currentUserId }: { expense: ExpenseResponse;
 }
 
 function ExpenseEditForm({ expense, members, groupId, onCancel, onSaved }: { expense: ExpenseResponse; members: Member[]; groupId: string; onCancel: () => void; onSaved: () => void }) {
+  const isOffline = useOffline();
   const [title, setTitle] = useState(expense.title);
   const [description, setDescription] = useState(expense.description ?? "");
   const [date, setDate] = useState(format(new Date(expense.date), "yyyy-MM-dd"));
@@ -185,13 +187,14 @@ function ExpenseEditForm({ expense, members, groupId, onCancel, onSaved }: { exp
     {expense.payers.length === 1 ? <Field label="Paid by"><Select value={payerId} onValueChange={(value) => value && setPayerId(value)} items={Object.fromEntries(members.map((member) => [member.id, member.name]))}><SelectTrigger>{members.find((member) => member.id === payerId)?.name ?? "Choose payer"}</SelectTrigger><SelectContent>{members.map((member) => <SelectItem key={member.id} value={member.id}>{member.name}</SelectItem>)}</SelectContent></Select></Field> : <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">This expense has multiple payers. Their contributions are preserved; payer and amount editing is unavailable in this MVP form.</p>}
     <Field label="Split"><Select value={splitMode} onValueChange={(value) => value && setSplitMode(value as SplitEditMode)} items={{ UNCHANGED: "Keep current split", EQUAL: "Equal", EXACT: "Exact" }}><SelectTrigger>{splitMode === "UNCHANGED" ? "Keep current split" : splitMode === "EQUAL" ? "Equal" : "Exact amounts"}</SelectTrigger><SelectContent><SelectItem value="UNCHANGED">Keep current split</SelectItem><SelectItem value="EQUAL">Equal</SelectItem><SelectItem value="EXACT">Exact amounts</SelectItem></SelectContent></Select></Field>
     {splitMode !== "UNCHANGED" ? <div className="space-y-3 rounded-xl border p-4">{members.map((member) => <div key={member.id} className="flex min-h-11 items-center gap-3"><Checkbox checked={selectedIds.has(member.id)} onCheckedChange={(checked) => setSelectedIds((current) => { const next = new Set(current); if (checked) next.add(member.id); else next.delete(member.id); return next; })} aria-label={`Include ${member.name}`} /><span className="min-w-0 flex-1 truncate text-sm font-medium">{member.name}</span>{splitMode === "EXACT" ? <Input className="w-28" inputMode="decimal" value={exactAmounts[member.id] ?? ""} disabled={!selectedIds.has(member.id)} onChange={(event) => setExactAmounts((current) => ({ ...current, [member.id]: event.target.value }))} aria-label={`${member.name} exact share`} /> : null}</div>)}</div> : null}
-    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Button type="button" variant="outline" onClick={onCancel}>Cancel</Button><Button type="submit" disabled={mutation.isPending}>{mutation.isPending ? "Saving…" : "Save changes"}</Button></div>
+    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Button type="button" variant="outline" onClick={onCancel}>Cancel</Button><Button type="submit" disabled={mutation.isPending || isOffline}>{mutation.isPending ? "Saving…" : "Save changes"}</Button></div>
   </form>;
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) { return <div className="space-y-2"><Label>{label}</Label>{children}</div>; }
 
 function VoidConfirmation({ expense, groupId, onCancel, onVoided }: { expense: ExpenseResponse; groupId: string; onCancel: () => void; onVoided: () => void }) {
+  const isOffline = useOffline();
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: () => voidExpenseApi(groupId, expense.id, { expectedVersion: expense.version }),
@@ -208,5 +211,5 @@ function VoidConfirmation({ expense, groupId, onCancel, onVoided }: { expense: E
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Failed to void expense"),
   });
-  return <div role="alertdialog" aria-modal="true" aria-labelledby={`void-${expense.id}`} className="space-y-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4"><h3 id={`void-${expense.id}`} className="font-semibold">Void this expense?</h3><p className="text-sm text-muted-foreground">The expense will be excluded from active balances, while revisions and receipts remain in the audit history.</p><div className="flex justify-end gap-2"><Button variant="outline" onClick={onCancel}>Cancel</Button><Button variant="destructive" onClick={() => mutation.mutate()} disabled={mutation.isPending}>{mutation.isPending ? "Voiding…" : "Confirm void"}</Button></div></div>;
+  return <div role="alertdialog" aria-modal="true" aria-labelledby={`void-${expense.id}`} className="space-y-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4"><h3 id={`void-${expense.id}`} className="font-semibold">Void this expense?</h3><p className="text-sm text-muted-foreground">The expense will be excluded from active balances, while revisions and receipts remain in the audit history.</p><div className="flex justify-end gap-2"><Button variant="outline" onClick={onCancel}>Cancel</Button><Button variant="destructive" onClick={() => mutation.mutate()} disabled={mutation.isPending || isOffline}>{mutation.isPending ? "Voiding…" : "Confirm void"}</Button></div></div>;
 }

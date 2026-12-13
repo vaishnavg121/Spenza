@@ -11,6 +11,12 @@
       "require": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./currency": {
+      "types": "./src/currency.ts",
+      "import": "./src/currency.ts",
+      "require": "./dist/currency.js",
+      "default": "./dist/currency.js"
+    },
     "./profile": {
       "types": "./src/profile.ts",
       "import": "./src/profile.ts",
@@ -23,7 +29,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "zod": "4.4.3"
+    "zod": "4.6.6"
   },
   "devDependencies": {
     "@spenza/eslint-config": "workspace:*",

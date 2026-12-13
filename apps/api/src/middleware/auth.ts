@@ -11,7 +11,8 @@ declare global {
   }
 }
 
-export function requireAuthenticatedActor(req: Request, _res: Response, next: NextFunction) {
+export function requireAuthenticatedActor(req: Request, res: Response, next: NextFunction) {
+  res.setHeader("Cache-Control", "private, no-store");
   if (req.actor?.clerkSubject) {
     return next();
   }

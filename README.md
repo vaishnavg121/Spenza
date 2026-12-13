@@ -27,7 +27,9 @@ packages/
 
 ```bash
 pnpm install --frozen-lockfile
+pnpm dev:api
 pnpm dev:web
+pnpm build:api
 pnpm build:web
 pnpm lint
 pnpm typecheck
@@ -35,7 +37,9 @@ pnpm test
 pnpm prisma:validate
 ```
 
-All commands above are fully functional. `pnpm test` runs the complete test suite (214 API tests + 40 web tests).
+`pnpm test` runs the automated API and web suites and prints the current test counts. Run `pnpm --filter @spenza/web test:e2e` for the public-page and signed-out browser smoke tests. Set `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome` to use an installed Chrome, or install Playwright's Chromium browser.
+
+The [production launch record](docs/PRODUCTION_LAUNCH.md) tracks verified commands, live checks, and release gates. The optional `pnpm --filter @spenza/web test:e2e:isolated` exercise requires both local services, development Clerk keys, a matching **disposable** loopback PostgreSQL database, and `SPENZA_DISPOSABLE_DATABASE=1`. It uses `SPENZA_E2E_WEB_URL` and `SPENZA_E2E_API_URL` when the services run on alternate ports. It deletes only the Clerk accounts it creates and leaves the test ledger in the disposable database for inspection.
 
 Local environment files remain untracked. The web application reads its local environment from `apps/web/.env*`; never commit secret values.
 

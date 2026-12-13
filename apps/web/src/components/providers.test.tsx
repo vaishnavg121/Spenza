@@ -32,6 +32,7 @@ it("discards account data when a browser changes sessions or signs out", async (
 
   try {
     const first = await renderSession("first-session");
+    expect(first.getDefaultOptions().mutations).toEqual({ networkMode: "always", retry: false });
     first.setQueryData(["groups"], ["private group"]);
 
     const second = await renderSession("second-session");
