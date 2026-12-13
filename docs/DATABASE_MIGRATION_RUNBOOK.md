@@ -15,9 +15,18 @@ This runbook covers the exact sequence of steps to safely execute database schem
 - [ ] Notify users of maintenance window if applicable.
 - [ ] Verify point-in-time recovery is active in Cloud SQL.
 - [ ] Take a manual backup of the `spenza` production database.
+- [ ] Obtain explicit approval for the migration after documenting the backup, expected changes, reconciliation, and rollback path.
+
+### Migration history reconciliation
+
+`20260807000000_initialize_legacy_schema` recreates the schema from the commit immediately before the original Clerk identity migration. It is intended for empty databases. The original applied migration files retain their original content.
+
+For an existing installation, first inspect `_prisma_migrations` and compare the actual schema in an isolated restore. If the legacy schema is already present, verify its objects and record the baseline as applied using Prisma's `migrate resolve --applied 20260807000000_initialize_legacy_schema` under the approved migration identity. Do not execute the baseline DDL against an existing schema. If any other migration's changes already exist without a corresponding history entry, reconcile those changes and verify SQL checks and indexes before marking that migration as applied. Stop if the schema or data do not reconcile.
+
+`20261213110000_add_receipts_and_notification_delivery` adds the receipt, push subscription, and outbox tables represented by the current application. Verify these objects and their indexes before deployment when an older environment may have created them with schema sync.
 
 ### 2. Additive Migrations Execution
-All migrations designed for Milestones 1-12 are additive.
+The migration chain preserves existing rows and retains the historical financial checks. Rehearse the exact deployment sequence against isolated PostgreSQL before applying it to a live database.
 
 Execute the migration using the dedicated Cloud Run Job:
 ```bash

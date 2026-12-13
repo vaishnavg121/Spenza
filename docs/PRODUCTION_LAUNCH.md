@@ -36,14 +36,14 @@ The configured checkout at `C:\Users\gvnag\Documents\Spenza` was clean and match
 | `pnpm dev:web` | PASS | Started on port 3001 after the default 3000 was occupied. |
 | `pnpm --filter @spenza/web test:e2e` | PASS | 4 tests of the public homepage and signed-out dashboard redirect in desktop Chrome and emulated mobile Chrome against Spenza on port 3001. |
 | Disposable PostgreSQL schema startup | PASS | Prisma applied the current schema to the loopback-only test database with `db push`. |
-| Empty PostgreSQL migration rehearsal | FAIL | `migrate deploy` against a separate disposable schema failed with P3018/42P01. The first tracked migration alters `user` but there is no tracked base migration. The schema also contains later receipt and notification changes absent from the checked-in migration chain. |
+| Empty PostgreSQL migration rehearsal | PASS | The original chain failed with P3018/42P01. Added a historical baseline and the missing additive receipt/notification SQL. All five migrations succeeded against an empty schema, and the new forward migration also succeeded against a schema already on the preceding revision. Prisma found no model-level schema drift in either schema. |
 | Real authentication and multi-user verification | NOT VERIFIED | Local smoke tests establish routing and denied guest access. Live registration, authenticated requests, and persistence require separate evidence. |
 
 ## Milestone gates
 
 | Milestone | State |
 | --- | --- |
-| R1 restore and baseline | The runnable baseline is verified. Fresh migration replay still fails. |
+| R1 restore and baseline | Verified locally, including fresh migration replay. Production-shaped data, recorded historical migrations, and restores remain to be reconciled. |
 | R2 authentication and account | In review. `/login` redirect passes. Session, invitation, verified identity, and account-scope behavior require separate evidence. |
 | R3 feature and financial verification | Source inventory entered in the [feature matrix](FEATURE_VERIFICATION_MATRIX.md). Real cross-user and financial persistence verification remains open. |
 | R4 UI and UX | NOT VERIFIED. Baseline smoke evidence covers the public homepage. |
