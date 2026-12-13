@@ -1,4 +1,5 @@
-import { PrismaClient, NotificationType, PushSubscription as PrismaPushSubscription, Notification as PrismaNotification } from "@prisma/client";
+import type { Prisma, PrismaClient, PushSubscription as PrismaPushSubscription, Notification as PrismaNotification } from "@prisma/client";
+import { ValidationError } from "../errors/app-error.js";
 
 export type PushSubscriptionRecord = PrismaPushSubscription;
 export type NotificationRecord = PrismaNotification;
@@ -44,13 +45,14 @@ export class PrismaNotificationRepository implements NotificationRepository {
   async listNotifications(userId: string, options: { cursorId?: string; take: number }): Promise<NotificationRecord[]> {
     let cursorRecord: { createdAt: Date; id: string } | null = null;
     if (options.cursorId) {
-      cursorRecord = await this.prisma.notification.findUnique({
-        where: { id: options.cursorId },
+      cursorRecord = await this.prisma.notification.findFirst({
+        where: { id: options.cursorId, userId },
         select: { createdAt: true, id: true },
       });
+      if (!cursorRecord) throw new ValidationError("Invalid cursor");
     }
 
-    const where: any = { userId };
+    const where: Prisma.NotificationWhereInput = { userId };
     if (cursorRecord) {
       where.OR = [
         { createdAt: { lt: cursorRecord.createdAt } },

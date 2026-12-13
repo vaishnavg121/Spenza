@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { sendFriendRequest } from "@/actions/friends";
+import { sendFriendRequest } from "@/lib/api-friends";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,19 +24,15 @@ export function AddFriendDialog() {
 
   const mutation = useMutation({
     mutationFn: sendFriendRequest,
-    onSuccess: (result) => {
-      if (!result.ok) {
-        toast.error(result.message);
-        return;
-      }
+    onSuccess: () => {
       toast.success("Friend request sent!");
       queryClient.invalidateQueries({ queryKey: ["friends"] });
       queryClient.invalidateQueries({ queryKey: ["friend-requests"] });
       setOpen(false);
       setEmail("");
     },
-    onError: () => {
-      toast.error("Failed to send request. Please try again.");
+    onError: (error) => {
+      toast.error(error.message);
     },
   });
 

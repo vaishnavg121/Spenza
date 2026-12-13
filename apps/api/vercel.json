@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "express",
+  "regions": ["bom1"],
+  "installCommand": "corepack pnpm install --frozen-lockfile --prod=false && corepack pnpm --filter @spenza/web prisma:generate && corepack pnpm --filter @spenza/contracts build"
+}

@@ -45,9 +45,9 @@ class InMemoryReceiptRepo implements ReceiptRepository {
     return this.receipts.find((receipt) => receipt.id === receiptId) ?? null;
   }
 
-  async markReceiptReady(receiptId: string): Promise<ReceiptRecord> {
+  async markReceiptReady(receiptId: string): Promise<ReceiptRecord | null> {
     const receipt = this.receipts.find((candidate) => candidate.id === receiptId);
-    if (!receipt) throw new Error("Missing test receipt");
+    if (!receipt || receipt.status === "DELETED") return null;
     receipt.status = "READY";
     return receipt;
   }
@@ -120,6 +120,26 @@ describe("ReceiptService", () => {
     });
     expect(storage.acceptUpload(uploadToken(request.uploadUrl), "image/png", bytes)).toEqual({ ok: true });
     await expect(service.finalizeUpload("user_1", "group_1", request.id)).rejects.toMatchObject({ code: "UPLOAD_VERIFICATION_FAILED" });
+  });
+
+  it("allows the uploader to remove a receipt without permitting finalization or a new download afterward", async () => {
+    const { receiptRepository, storage } = setup();
+    const members = new InMemoryGroupRepo();
+    members.findMember = async () => groupMember;
+    const service = new ReceiptService(receiptRepository, members as GroupRepository, storage);
+    const bytes = Buffer.from("89504e470d0a1a0a", "hex");
+    const ticket = await service.createUploadRequest("user_1", "group_1", {
+      expenseId: "expense_1", contentType: "image/png", sizeBytes: bytes.byteLength,
+    });
+    storage.acceptUpload(uploadToken(ticket.uploadUrl), "image/png", bytes);
+    await service.finalizeUpload("user_1", "group_1", ticket.id);
+
+    await expect(service.removeReceipt("user_2", "group_1", ticket.id)).rejects.toBeInstanceOf(ForbiddenError);
+    await service.removeReceipt("user_1", "group_1", ticket.id);
+    await service.removeReceipt("user_1", "group_1", ticket.id);
+    expect(receiptRepository.receipts[0].status).toBe("DELETED");
+    await expect(service.finalizeUpload("user_1", "group_1", ticket.id)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(service.getReceiptUrl("user_1", "group_1", ticket.id)).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it("rejects invalid MIME types and oversized files at the contract boundary", () => {

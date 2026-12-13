@@ -43,6 +43,7 @@ describe("NotificationCenter", () => {
     const trigger = container.querySelector('[data-slot="dropdown-menu-trigger"]');
 
     expect(trigger?.tagName).toBe("BUTTON");
+    expect(trigger?.getAttribute("aria-label")).toBe("Notifications");
     expect(container.querySelectorAll('[data-slot="dropdown-menu-trigger"]')).toHaveLength(1);
     expect(trigger?.querySelector("button, a")).toBeNull();
     expect(container.querySelector("button button, button a, a button")).toBeNull();

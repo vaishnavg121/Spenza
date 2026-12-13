@@ -1,10 +1,12 @@
 import { Storage } from "@google-cloud/storage";
 import { randomBytes } from "node:crypto";
+import { StorageClient } from "@supabase/storage-js";
 
 export interface SignedUpload {
   uploadUrl: string;
   method: string;
   objectKey: string;
+  bodyEncoding?: "multipart";
   headers?: { "x-goog-content-length-range": string; "x-goog-if-generation-match"?: "0" };
 }
 
@@ -106,6 +108,43 @@ export class MockStorageAdapter implements StorageAdapter {
 
 export function isMockStorageAdapter(adapter: StorageAdapter): adapter is MockStorageAdapter {
   return adapter instanceof MockStorageAdapter;
+}
+
+export class SupabaseStorageAdapter implements StorageAdapter {
+  private readonly client: StorageClient;
+
+  constructor(url: string, serviceKey: string, private readonly bucket: string) {
+    const storageUrl = new URL("/storage/v1", url).href;
+    this.client = new StorageClient(storageUrl, { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` });
+  }
+
+  async generateUploadUrl(objectKey: string): Promise<SignedUpload> {
+    const { data, error } = await this.client.from(this.bucket).createSignedUploadUrl(objectKey, { upsert: false });
+    if (error) throw new Error("Receipt storage could not authorize the upload");
+    return { uploadUrl: data.signedUrl, method: "PUT", objectKey, bodyEncoding: "multipart" };
+  }
+
+  async generateDownloadUrl(objectKey: string): Promise<string> {
+    const { data, error } = await this.client.from(this.bucket).createSignedUrl(objectKey, 300);
+    if (error) throw new Error("Receipt storage could not authorize the download");
+    return data.signedUrl;
+  }
+
+  async deleteObject(objectKey: string): Promise<void> {
+    const { error } = await this.client.from(this.bucket).remove([objectKey]);
+    if (error) throw new Error("Receipt storage could not remove the object");
+  }
+
+  async verifyObjectMetadata(objectKey: string, contentType: string, sizeBytes: number): Promise<boolean> {
+    const bucket = this.client.from(this.bucket);
+    const { data: object, error } = await bucket.info(objectKey);
+    if (error) return false;
+    if (object.size !== sizeBytes || object.contentType !== contentType) return false;
+    const { data: bytes, error: downloadError } = await bucket.download(objectKey);
+    if (downloadError) return false;
+    const prefix = Buffer.from(await bytes.slice(0, 12).arrayBuffer());
+    return matchesImageSignature(prefix, contentType);
+  }
 }
 
 export class GcsStorageAdapter implements StorageAdapter {

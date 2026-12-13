@@ -112,6 +112,16 @@ export function createReceiptRouter(
     }
   });
 
+  router.delete("/v1/groups/:groupId/receipts/:receiptId", requireAuthenticatedActor, async (req, res, next) => {
+    try {
+      const actor = await resolveActor(req);
+      await service.removeReceipt(actor, String(req.params.groupId), String(req.params.receiptId));
+      res.status(204).end();
+    } catch (error) {
+      next(error);
+    }
+  });
+
   return router;
 }
 

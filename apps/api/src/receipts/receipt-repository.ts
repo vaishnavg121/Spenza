@@ -14,10 +14,10 @@ export type ReceiptRecord = {
 };
 
 export interface ReceiptRepository {
-  expenseExistsInGroup(expenseId: string, groupId: string): Promise<boolean>;
+  expenseExistsInGroup(expenseId: string, groupId: string, includeVoided?: boolean): Promise<boolean>;
   createPendingReceipt(data: Omit<ReceiptRecord, "id" | "createdAt" | "updatedAt" | "status">): Promise<ReceiptRecord>;
   getReceiptById(receiptId: string): Promise<ReceiptRecord | null>;
-  markReceiptReady(receiptId: string): Promise<ReceiptRecord>;
+  markReceiptReady(receiptId: string): Promise<ReceiptRecord | null>;
   markReceiptDeleted(receiptId: string): Promise<void>;
   findReceiptsByExpenseId(expenseId: string): Promise<ReceiptRecord[]>;
 }
@@ -25,9 +25,9 @@ export interface ReceiptRepository {
 export class PrismaReceiptRepository implements ReceiptRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async expenseExistsInGroup(expenseId: string, groupId: string): Promise<boolean> {
+  async expenseExistsInGroup(expenseId: string, groupId: string, includeVoided = false): Promise<boolean> {
     const expense = await this.prisma.expense.findFirst({
-      where: { id: expenseId, groupId, voidedAt: null },
+      where: { id: expenseId, groupId, ...(includeVoided ? {} : { voidedAt: null }) },
       select: { id: true },
     });
     return expense !== null;
@@ -48,11 +48,14 @@ export class PrismaReceiptRepository implements ReceiptRepository {
     }) as Promise<ReceiptRecord | null>;
   }
 
-  async markReceiptReady(receiptId: string): Promise<ReceiptRecord> {
-    return this.prisma.receipt.update({
-      where: { id: receiptId },
-      data: { status: ReceiptStatus.READY },
-    }) as Promise<ReceiptRecord>;
+  async markReceiptReady(receiptId: string): Promise<ReceiptRecord | null> {
+    return this.prisma.$transaction(async (transaction) => {
+      await transaction.receipt.updateMany({
+        where: { id: receiptId, status: ReceiptStatus.PENDING },
+        data: { status: ReceiptStatus.READY },
+      });
+      return transaction.receipt.findFirst({ where: { id: receiptId, status: ReceiptStatus.READY } });
+    });
   }
 
   async markReceiptDeleted(receiptId: string): Promise<void> {

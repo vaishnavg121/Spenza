@@ -2,7 +2,7 @@
 
 ## Release status
 
-**BLOCKED**. The existing Vercel homepage is reachable, but the existing Cloud Run API returns HTTP 500 on `/health`. Google Cloud reports billing disabled and the production database suspended. Authenticated preview and production acceptance remain open. No production deployment, migration, paid provisioning, or production data write was performed.
+**BLOCKED**. The existing Vercel homepage is reachable, and the original Cloud Run API returns HTTP 500 on `/health`. Per the owner’s decision, Google Cloud billing stays disabled. The new Express API project exists on Vercel Hobby. Supabase Free preview provisioning requires the owner’s Marketplace terms acceptance. No production deployment, migration, paid provisioning, or production data write was performed.
 
 | Item | Verified state |
 | --- | --- |
@@ -10,10 +10,11 @@
 | Working branch | `codex/spenza-production-revival` |
 | Existing web | `https://spenza-nu.vercel.app` returned HTTP 200 with the Spenza page title, 2026-12-13 |
 | Existing API | `https://spenza-api-qe6apliefq-el.a.run.app`, Cloud Run `asia-south1`, `/health` returned HTTP 500, 2026-12-13 |
+| Replacement API | [Vercel `spenza-api`](https://vercel.com/raptors3/spenza-api), Hobby, Express, Node 24.x, root `apps/api`. Hosted preview requires a configured disposable Supabase project. |
 | Database | Existing Cloud SQL PostgreSQL 18 instance `spenza-db`, `asia-south1`, suspended. Backup and PITR flags are enabled. Backup freshness, migration state, and restore remain unverified. |
 | Receipt storage | Existing `spenza-receipts-prod` GCS bucket, `ASIA-SOUTH1`. Access, signing, CORS, and lifecycle remain unverified. |
 | Clerk and Vercel | Vercel project `spenza` already runs on Node 24. The production Clerk publishable-key name is present. The preview publishable-key name is missing from the project environment listing. Configuration values, issuer, and allowed origins remain unverified. |
-| Costs | Google Cloud project billing is disabled. No new paid resource was provisioned. Current usage, past invoices, and reactivation costs remain unverified. |
+| Costs | Verified Vercel Hobby and selected the $0 Supabase Free plan for the replacement. Google Cloud billing remains disabled. No new paid resource was provisioned. |
 
 ## R1 baseline recovery
 
@@ -46,10 +47,10 @@ The configured checkout was clean and matched the verified GitHub commit. Work p
 | --- | --- |
 | R1 restore and baseline | Verified locally, including fresh migration replay. Production-shaped data, recorded historical migrations, and restores remain to be reconciled. |
 | R2 authentication and account | Verified primary Clerk email is required for identity resolution. Account session transitions discard private query data. Mobile profile and avatar persistence passed in the authenticated browser. Normal signup, email verification, login, recovery, Google, and physical-device/PWA sessions are open. |
-| R3 feature and financial verification | Four split methods with two payers, independent exact allocations, single-unit rounding, invalid allocation atomicity, idempotent replay, PostgreSQL persistence, cross-account denial, concurrent edit, void, partial repayment, reversal and seven-person zero sum passed. Shared currency rules reject group currencies unsupported by the ledger and keep a group’s currency fixed. Receipt replacement and removal, the full friends workflow, advanced expense editing and full failure injection remain open. |
+| R3 feature and financial verification | Four split methods with two payers, independent exact allocations, single-unit rounding, invalid allocation atomicity, idempotent replay, PostgreSQL persistence, cross-account denial, concurrent edit, void, partial repayment, reversal and seven-person zero sum passed. The isolated acceptance run also passed reciprocal friend requests, browser acceptance, persisted decline, authorized receipt removal and recipient-only repayment notifications. Receipt replacement, advanced expense editing and full failure injection remain open. |
 | R4 UI and UX | Refined the public site, added privacy and terms pages, corrected the signup link, added currency-aware search, built-in profile avatars, a multi-payer creation form and appearance selection. Public navigation and overflow passed from 320px to 1920px. Broader authenticated interaction and physical-device audits are open. |
 | R5 PWA, performance and accessibility | Production-mode Chrome verified service-worker registration, the manifest, cache exclusions, offline navigation and recovery. The worker waits for an explicit update request. Financial mutations reject offline and TanStack Query will not queue them on reconnect. Physical installation, push delivery, WCAG, and performance acceptance remain open. |
-| R6 Vercel and backend | BLOCKED. Existing Vercel and Google Cloud resources identified. Pinned Vercel build and manual, zero-traffic API staging configured in the repository. Docker, the staging workflow and hosted preview have not been exercised. |
+| R6 Vercel and backend | BLOCKED on [Supabase terms acceptance](https://vercel.com/raptors3/~/integrations/accept-terms/supabase?source=cli). Free replacement selected, Vercel Hobby API project created, Express entry and Supabase private receipt adapter implemented. Frontend application database access was removed by migrating friends to Express. No hosted preview has run. |
 | R7 security and launch acceptance | A separate review found currency drift, offline replay, receipt signing and staging gaps. Source fixes and regression checks address these. Production dependency audit went from 7 critical and 32 high advisories to zero critical and zero high. Eight moderate and one low advisory remain. Web Push subscription ownership, staging, production smoke and exhaustive acceptance remain open. |
 
 ## Current local evidence
@@ -57,13 +58,14 @@ The configured checkout was clean and matched the verified GitHub commit. Work p
 | Check | Result | Scope |
 | --- | --- | --- |
 | Frozen install, lint, typecheck, Prisma generation and validation, API and web builds | PASS | Node 24.19.0, pnpm 11.16.0, Next.js 16.4.5, Prisma 5.22.0 |
-| Automated regression suites | PASS | 234 API tests in 30 files and 56 web tests in 11 files |
-| GitHub CI | PASS | [GitHub Actions run](https://github.com/vaishnavg121/Spenza/actions/runs/49106853900) on implementation commit `737dd614bd2f945fb03b34af8bb8d5bfd644de34`. |
+| Automated regression suites | PASS | 251 API tests in 32 files and 43 web tests in 10 files. Friends coverage moved from web to API with the feature. |
+| GitHub CI | PASS | [Revival branch Actions history](https://github.com/vaishnavg121/Spenza/actions?query=branch%3Acodex%2Fspenza-production-revival). |
+| Local Vercel packaging | PASS | Vercel CLI packaged the Express preview as a Node 24 function. Hosted execution remains gated by preview configuration. |
 | Compiled API | PASS | Both local runtime configurations returned 200 for liveness and PostgreSQL readiness and 401 for a signed-out profile request. |
 | Standalone public browser smoke | PASS | 20 tests across Chrome, mobile Chrome emulation, Edge, Firefox and Playwright WebKit. Two WebKit navigations stalled on the dev server and passed on the standalone server. |
 | Responsive public browser checks | PASS | Navigation, keyboard installation help and overflow checks at 320, 360, 390, 412, 480, 768, 1024, 1366, 1440 and 1920 CSS pixels. Desktop and mobile screenshots captured locally. |
 | Tracked-history credential screening | PASS for the targeted patterns | Matched credential-shaped strings in vendored Prisma setup examples. No application Clerk secret, GitHub token, Google API key, private key or live database connection was identified by this limited scan. |
-| Production readiness | BLOCKED | The live API returns 500, billing is disabled, and Google Cloud refuses access to Artifact Registry until billing is restored. A connected preview, deployed receipt signing and notification delivery, and production-backed accounts and migrations still require verification. |
+| Production readiness | BLOCKED | Marketplace terms acceptance is required to provision the free replacement database and receipt bucket. Hosted preview acceptance, legacy-data reconciliation or fresh-ledger authorization, and separate production migration approval remain outstanding. |
 
 The local fixture performs ticket-based Clerk sessions with newly created development users. It does not exercise ordinary email/password registration, Google OAuth, account recovery, or device restarts. Some local redirects logged a Clerk development-session refresh warning. These remain tracked in the authentication acceptance gate.
 
@@ -71,5 +73,5 @@ The local fixture performs ticket-based Clerk sessions with newly created develo
 
 - Keep incremental pushes on the revival branch. The existing Vercel production branch and Cloud Run deployment must be treated as live services pending an approved promotion.
 - Rehearse migrations against isolated PostgreSQL and reconcile against a production-shaped restore. Have the release owner explicitly approve any production migration after reviewing backup status, reconciliation, and rollback.
-- The recovery path starts with confirming the existing hosting and GCP account state. A budget and owner approval are required for paid infrastructure reactivation or replacement.
+- The approved path keeps Google Cloud billing disabled. After the Supabase terms are accepted, provision the isolated free preview, verify the hosted API and receipts, and stage the combined preview. Reconcile existing data or obtain explicit approval for a fresh production ledger before any production migration.
 - For a verified future release, record the current Vercel production deployment URL and Cloud Run revision, then roll web and API traffic back to the last compatible versions if needed. Use the [migration runbook](DATABASE_MIGRATION_RUNBOOK.md) for database restoration decisions. No production rollback has been exercised for this revival.

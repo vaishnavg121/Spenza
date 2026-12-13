@@ -1,10 +1,8 @@
-import { apiFetch } from "./api-client";
+import { apiBaseUrl, apiFetch } from "./api-client";
 import type { CreateUploadRequestInput, UploadRequestResponse, ReceiptResponse } from "@spenza/contracts";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
-
 function resolveStorageUrl(url: string): string {
-  return new URL(url, API_BASE_URL).toString();
+  return new URL(url, apiBaseUrl()).toString();
 }
 
 export async function createUploadRequestApi(groupId: string, data: CreateUploadRequestInput): Promise<UploadRequestResponse> {
@@ -21,10 +19,18 @@ export async function finalizeUploadApi(groupId: string, receiptId: string): Pro
 }
 
 export async function uploadReceiptBinaryApi(request: UploadRequestResponse, file: File): Promise<void> {
+  const isMultipart = request.bodyEncoding === "multipart";
+  let body: File | FormData = file;
+  if (isMultipart) {
+    body = new FormData();
+    body.append("cacheControl", "0");
+    body.append("", file);
+  }
+
   const response = await fetch(resolveStorageUrl(request.uploadUrl), {
     method: request.method,
-    body: file,
-    headers: { "Content-Type": file.type, ...request.headers },
+    body,
+    headers: isMultipart ? request.headers : { "Content-Type": file.type, ...request.headers },
   });
   if (!response.ok) {
     throw new Error("Receipt storage upload failed");
@@ -38,4 +44,8 @@ export async function listExpenseReceiptsApi(groupId: string, expenseId: string)
 export async function getReceiptUrlApi(groupId: string, receiptId: string): Promise<{ url: string }> {
   const result = await apiFetch<{ url: string }>(`/v1/groups/${groupId}/receipts/${receiptId}/url`);
   return { url: resolveStorageUrl(result.url) };
+}
+
+export async function removeReceiptApi(groupId: string, receiptId: string): Promise<void> {
+  await apiFetch<void>(`/v1/groups/${encodeURIComponent(groupId)}/receipts/${encodeURIComponent(receiptId)}`, { method: "DELETE" });
 }

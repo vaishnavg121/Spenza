@@ -21,6 +21,7 @@ import { analyticsRouter } from "./routes/analytics.js";
 import { receiptRouter } from "./routes/receipts.js";
 import { notificationRouter } from "./routes/notifications.js";
 import { groupInviteRouter } from "./routes/group-invites.js";
+import { createFriendsRouter } from "./routes/friends.js";
 
 export function createApp(): express.Application {
   const app = express();
@@ -64,6 +65,7 @@ export function createApp(): express.Application {
   app.use(healthRouter);
   app.use(createReadinessRouter());
   app.use(profileRouter);
+  app.use(createFriendsRouter());
   app.use(groupRouter);
   app.use(groupInviteRouter);
   app.use(expenseRouter);
@@ -85,3 +87,4 @@ export function createApp(): express.Application {
 }
 
 export const app = createApp();
+export default app;

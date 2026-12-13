@@ -72,17 +72,19 @@ export class DefaultPushService implements PushService {
       try {
         const payload = event.payload as any; // e.g. { userId, title, body, type }
         
-        // Ensure an in-app notification exists
         if (payload.userId && payload.title) {
-           await this.prisma.notification.create({
-             data: {
-               userId: payload.userId,
-               title: payload.title,
-               body: payload.body,
-               type: payload.type || "SYSTEM",
-               link: payload.url,
-             }
-           });
+           // Older events still need their in-app notification created by the worker.
+           if (!payload.notificationId) {
+             await this.prisma.notification.create({
+               data: {
+                 userId: payload.userId,
+                 title: payload.title,
+                 body: payload.body,
+                 type: payload.type || "SYSTEM",
+                 link: payload.url,
+               }
+             });
+           }
            
            // Send Web Push if enabled
            await this.sendPushNotification(payload.userId, {

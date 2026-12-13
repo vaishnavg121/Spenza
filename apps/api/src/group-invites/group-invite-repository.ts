@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { lockFriendship } from "../friends/friendship-lock.js";
 
 export type InviteCreationGroup = {
   id: string;
@@ -107,6 +108,7 @@ export class PrismaGroupInviteRepository implements GroupInviteRepository {
 
       let friendshipChanged = false;
       if (inviterId !== joinerId) {
+        await lockFriendship(transaction, inviterId, joinerId);
         const existing = await transaction.friendship.findFirst({
           where: {
             OR: [

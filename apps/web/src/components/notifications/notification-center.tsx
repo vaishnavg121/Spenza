@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { fetchNotificationsApi, markNotificationReadApi } from "@/lib/api-notifications";
 import { Bell } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -18,7 +19,7 @@ import { PushSubscribeButton } from "./push-subscribe-button";
 
 export function NotificationCenter() {
   const queryClient = useQueryClient();
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["notifications"],
     queryFn: () => fetchNotificationsApi(),
     refetchInterval: 60000,
@@ -35,10 +36,10 @@ export function NotificationCenter() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "relative outline-none")}>
-        <Bell className="h-5 w-5" />
+      <DropdownMenuTrigger aria-label={unreadCount ? `Notifications (${unreadCount} unread)` : "Notifications"} className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "relative outline-none")}>
+        <Bell aria-hidden="true" className="h-5 w-5" />
         {unreadCount > 0 && (
-          <span className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground">
+          <span aria-hidden="true" className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
@@ -65,6 +66,11 @@ export function NotificationCenter() {
         
         {isLoading ? (
           <div className="p-4 text-center text-sm text-muted-foreground">Loading...</div>
+        ) : isError && !data ? (
+          <div className="p-4 text-center text-sm text-muted-foreground">
+            <p>Could not load notifications</p>
+            <Button type="button" variant="ghost" size="sm" onClick={() => void refetch()}>Retry</Button>
+          </div>
         ) : !data || data.data.length === 0 ? (
           <div className="p-4 text-center text-sm text-muted-foreground">No notifications</div>
         ) : (
@@ -72,6 +78,7 @@ export function NotificationCenter() {
             {data.data.map((notification) => (
               <DropdownMenuItem
                 key={notification.id}
+                render={notification.link?.startsWith("/dashboard/") ? <Link href={notification.link} /> : undefined}
                 className={`flex flex-col items-start gap-1 p-3 cursor-pointer ${
                   !notification.isRead ? "bg-muted/40 font-medium" : ""
                 }`}

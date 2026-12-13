@@ -2,7 +2,7 @@ import { prisma } from "../lib/prisma.js";
 import { PrismaReceiptRepository } from "./receipt-repository.js";
 import { ReceiptService } from "./receipt-service.js";
 import { PrismaGroupRepository } from "../groups/group-repository.js";
-import { MockStorageAdapter, GcsStorageAdapter, StorageAdapter } from "./storage-adapter.js";
+import { MockStorageAdapter, GcsStorageAdapter, SupabaseStorageAdapter, StorageAdapter } from "./storage-adapter.js";
 import { logger } from "../lib/logger.js";
 import { env } from "../config/env.js";
 
@@ -10,6 +10,11 @@ import { env } from "../config/env.js";
 function createStorageAdapter(): StorageAdapter {
   const isProduction = env.NODE_ENV === "production";
   const bucketName = env.RECEIPTS_BUCKET_NAME || process.env.RECEIPTS_BUCKET_NAME;
+
+  if (env.RECEIPTS_STORAGE === "supabase") {
+    if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY || !bucketName) throw new Error("Supabase receipt storage is not configured");
+    return new SupabaseStorageAdapter(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, bucketName);
+  }
 
   if (isProduction) {
     if (!bucketName) {

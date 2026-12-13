@@ -7,6 +7,7 @@ import {
   finalizeUploadApi,
   getReceiptUrlApi,
   listExpenseReceiptsApi,
+  removeReceiptApi,
   uploadReceiptBinaryApi,
 } from "@/lib/api-receipts";
 import { Button } from "@/components/ui/button";
@@ -17,14 +18,17 @@ import { ImageIcon, Loader2, Paperclip } from "lucide-react";
 interface ReceiptManagerProps {
   groupId: string;
   expenseId: string;
+  currentUserId: string;
 }
 
 const MAX_RECEIPT_BYTES = 10 * 1024 * 1024;
 const ALLOWED_RECEIPT_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
-export function ReceiptManager({ groupId, expenseId }: ReceiptManagerProps) {
+export function ReceiptManager({ groupId, expenseId, currentUserId }: ReceiptManagerProps) {
   const [isUploading, setIsUploading] = useState(false);
   const [openingId, setOpeningId] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const [confirmRemoval, setConfirmRemoval] = useState<string | null>(null);
   const isOffline = useOffline();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
@@ -48,6 +52,20 @@ export function ReceiptManager({ groupId, expenseId }: ReceiptManagerProps) {
       toast.error(error instanceof Error ? error.message : "Could not open the receipt");
     } finally {
       setOpeningId(null);
+    }
+  }
+
+  async function removeReceipt(receiptId: string) {
+    setRemovingId(receiptId);
+    try {
+      await removeReceiptApi(groupId, receiptId);
+      await queryClient.invalidateQueries({ queryKey: receiptQueryKey });
+      setConfirmRemoval(null);
+      toast.success("Receipt removed");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not remove the receipt");
+    } finally {
+      setRemovingId(null);
     }
   }
 
@@ -109,8 +127,8 @@ export function ReceiptManager({ groupId, expenseId }: ReceiptManagerProps) {
       {isLoading ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label="Loading receipts" /> : null}
       {isError ? <Button variant="ghost" size="sm" onClick={() => void refetch()}>Retry receipts</Button> : null}
       {receipts.map((receipt, index) => (
+        <div key={receipt.id} className="flex flex-wrap items-center gap-1">
         <Button
-          key={receipt.id}
           variant="ghost"
           size="sm"
           className="h-8 text-xs text-blue-600 dark:text-blue-400"
@@ -120,6 +138,15 @@ export function ReceiptManager({ groupId, expenseId }: ReceiptManagerProps) {
           {openingId === receipt.id ? <Loader2 className="mr-2 size-3 animate-spin" /> : <ImageIcon className="mr-2 size-3" />}
           Receipt {index + 1}
         </Button>
+        {receipt.uploaderId === currentUserId && (confirmRemoval === receipt.id ? (
+          <div role="group" aria-label={`Confirm removal of receipt ${index + 1}`} className="flex gap-1">
+            <Button type="button" variant="outline" size="sm" disabled={removingId !== null} onClick={() => setConfirmRemoval(null)}>Cancel</Button>
+            <Button type="button" variant="destructive" size="sm" disabled={isOffline || removingId !== null} onClick={() => void removeReceipt(receipt.id)}>
+              {removingId === receipt.id ? "Removing…" : "Confirm removal"}
+            </Button>
+          </div>
+        ) : <Button type="button" variant="ghost" size="sm" disabled={isOffline || removingId !== null} onClick={() => setConfirmRemoval(receipt.id)} aria-label={`Remove receipt ${index + 1}`}>Remove</Button>)}
+        </div>
       ))}
     </div>
   );

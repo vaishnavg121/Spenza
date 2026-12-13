@@ -8,7 +8,7 @@ export default function PrivacyPage() {
     <main className="mx-auto max-w-2xl space-y-6 px-5 py-12 leading-7 sm:px-8">
       <Link href="/" className="font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring">Back to Spenza</Link>
       <h1 className="text-3xl font-semibold tracking-tight">Privacy</h1>
-      <p>Spenza uses your account details to sign you in and connect your profile to the groups you join. Clerk manages sign-in and verification. Vercel hosts the website, and Google Cloud hosts application records and receipt storage.</p>
+      <p>Spenza uses your account details to sign you in and connect your profile to the groups you join. Clerk manages sign-in and verification. Vercel hosts the application. Spenza stores application records in PostgreSQL and receipt images in private object storage.</p>
       <h2 className="text-lg font-semibold">What groups can see</h2>
       <p>Members with access to a group can see its shared expenses, allocations, repayments, activity, and attachments, subject to their permissions. Your group may also see your profile details. Share invitations only with the people you intend to invite.</p>
       <h2 className="text-lg font-semibold">Browser storage and notifications</h2>

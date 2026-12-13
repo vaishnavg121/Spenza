@@ -1,42 +1,32 @@
 # Spenza deployment architecture
 
-## Selected topology
+## Free hosting decision
 
-Reuse the existing Vercel project for Next.js and Cloud Run for the Express API. This preserves the API runtime, existing PostgreSQL data, and private receipt storage. Authentication stays with Clerk. Notification processing uses a separately scheduled authenticated Cloud Run job once verified.
+The owner chose to keep Google Cloud billing disabled. The replacement uses the verified Vercel Hobby team for Next.js and Express, and targets Supabase Free in Mumbai for managed PostgreSQL and private receipt objects. Clerk remains the identity provider.
 
-| Component | Discovered resource and status |
+| Service | Configuration and state |
 | --- | --- |
-| Public web | Existing Vercel project `spenza`, root `apps/web`, Node `24.x`, at https://spenza-nu.vercel.app. The old landing page returned HTTP 200. |
-| API | Cloud Run `spenza-api` in `asia-south1` at https://spenza-api-qe6apliefq-el.a.run.app. The existing endpoint returned HTTP 500 on /health. |
-| PostgreSQL | Existing `spenza-db`, PostgreSQL 18, zonal `db-custom-1-3840` and 10 GB SSD. The instance is suspended. Backups and PITR are enabled in its settings. |
-| Receipts | Existing private-storage target `spenza-receipts-prod`. Signing, public-access prevention, and CORS remain to be verified. |
-| Secrets and scheduled jobs | Keep backend secrets in Secret Manager. Confirm the runtime identity and provision or reuse a migration and notification worker identity only after the project is available. |
+| Web | Existing Vercel project `spenza`, `apps/web`, Node 24.x, at [spenza-nu.vercel.app](https://spenza-nu.vercel.app). The hosted page is from the original deployment. |
+| API | Vercel Hobby project `spenza-api` created with Express, Node 24.x, `apps/api`, and monorepo files enabled. The isolated preview environment still needs data-provider configuration before deployment. |
+| PostgreSQL and receipts | Supabase Free, Mumbai. The Marketplace returned an explicit user terms-acceptance step before allowing provisioning. Use separate preview and production projects and private buckets. |
+| Identity | Developer Clerk instance for isolated preview. A corresponding production instance and its production-domain sign-in flows require verification before promotion. |
+| Legacy data | The Google Cloud SQL PostgreSQL 18 instance `spenza-db` is suspended, billing remains disabled, and the existing Cloud Run API returns HTTP 500. Preserve the legacy database and the GCS bucket. Their data and backup contents could not be inspected or copied. |
 
-Google Cloud billing is disabled for `spenza-504615`, and Artifact Registry returns `BILLING_DISABLED`. No infrastructure has been upgraded or provisioned. The suspended database blocks an end-to-end release. Vercel's [Hobby plan](https://vercel.com/docs/plans/hobby) has no base charge for eligible personal use. The actual Vercel plan and Google Cloud invoice were not verified. Price the existing database's Mumbai compute, memory, storage, backups, and transfer against [Cloud SQL pricing](https://cloud.google.com/sql/pricing) before requesting approval to re-enable paid services.
+Vercel Hobby has no base charge for eligible personal use. Supabase Free includes two active projects per eligible account, 500 MB of database storage and 1 GB of object storage per project. Inactive projects can pause after one week, and provider backups and point-in-time recovery are unavailable on the free plan. Plan for authorized exports of application data and receipts. Check capacity through real usage. [Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Supabase pricing](https://supabase.com/pricing).
 
-## Vercel settings
+## Preview deployment
 
-Keep the existing project and its repository connection to `vaishnavg121/Spenza`. Use the `apps/web` root with access to the monorepo workspace and Node 24.x. The committed Vercel config invokes Corepack to select pnpm 11.16.0, performs a frozen install, generates the Prisma client for the remaining legacy friends actions, and builds the web app. Verify build logs for the runtime and package manager during the first preview. [Vercel package manager documentation](https://vercel.com/docs/package-managers).
+1. Complete the [Supabase Marketplace terms step](https://vercel.com/raptors3/~/integrations/accept-terms/supabase?source=cli). Create a Free project in Mumbai and connect it to the API preview environment only. Keep provider credentials server-side.
+2. Use a dedicated private PostgreSQL schema such as `spenza` outside Supabase’s exposed API schemas. Apply checked-in migrations to an empty disposable preview database using the migration connection. Configure the runtime with a pooled connection and a dedicated database role. Use a small connection limit per Vercel function instance. Use the [migration runbook](DATABASE_MIGRATION_RUNBOOK.md) for an existing database.
+3. Create a private `spenza-receipts` bucket with a 10 MiB upload limit and allowed MIME types `image/jpeg`, `image/png`, and `image/webp`. Verify the browser signed upload and five-minute signed read. Confirm the browser only receives short-lived scoped URLs.
+4. Configure the API preview with `DATABASE_URL`, `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, `GROUP_INVITE_SECRET`, `ALLOWED_ORIGINS`, `RECEIPTS_STORAGE=supabase`, `RECEIPTS_BUCKET_NAME`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Use the matching Clerk development instance. Scope API CORS to specific web preview origins.
+5. Deploy the API from source as a Vercel preview. Verify `/health` and `/health/ready`. The project at `apps/api` exports the Express app from `src/app.ts`. Corepack selects pnpm 11.16.0, generates Prisma with the Linux OpenSSL 3 engine, and builds the shared contracts before Vercel packages the Express function.
+6. Deploy the web preview on the existing project using the revival branch, `apps/web`, and matching development Clerk values. Configure `NEXT_PUBLIC_API_URL` to the API preview. The frontend has no direct application database access. Check public and authenticated browser journeys, provider receipts, DB persistence, and CORS. [Express on Vercel](https://vercel.com/kb/guide/ship-a-express-app-on-vercel) · [Vercel package managers](https://vercel.com/docs/package-managers) · [Clerk deployment environments](https://clerk.com/docs/guides/development/managing-environments).
 
-- Use `main` as the intended production branch. Keep the revival branch separate until the acceptance gate is satisfied.
-- Configure the preview against an isolated backend, a development or staging Clerk instance, and a separate PostgreSQL database. The existing Vercel environment listing had no preview publishable key.
-- Set the matching `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and server-only `CLERK_SECRET_KEY` for each scope. Verify the supported authentication methods, domain configuration and callback URLs. Use `NEXT_PUBLIC_API_URL` for the matching HTTPS API. Add `NEXT_PUBLIC_VAPID_PUBLIC_KEY` when Web Push is configured.
-- The legacy friends actions still use server-side Prisma. Until that path moves into Express, Vercel needs a matching server-only `DATABASE_URL` for those actions. Keep browser bundles and service-worker caches free of database configuration.
-- Set backend production and preview origins explicitly. Use allowed origins on Cloud Run and the receipt bucket. Include the signed `x-goog-content-length-range` and `x-goog-if-generation-match` upload headers in the bucket's approved CORS policy.
+## Release gates and rollback
 
-## Backend settings
-
-Use the existing Cloud Run service with explicit `DATABASE_URL`, `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, `GROUP_INVITE_SECRET`, `ALLOWED_ORIGINS` and `RECEIPTS_BUCKET_NAME`. Configure `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` for push delivery. Separate the runtime, schema migration, storage signing, and notification worker permissions.
-
-The manually dispatched GitHub workflow can stage a verified, digest-pinned Cloud Run image from the existing registry without sending production traffic to it. Confirm Workload Identity Federation and GitHub secrets before using it. No SemVer tag triggers Cloud Run deployment. Web deployment uses Vercel. Schema changes use the separately approved [migration runbook](DATABASE_MIGRATION_RUNBOOK.md).
-
-## Promotion and rollback
-
-1. Confirm costs and authorization before re-enabling billing. Once the existing database is accessible, verify its backup freshness and restore it to an isolated environment to rehearse and reconcile the full schema history.
-2. Verify the existing service and storage configuration. Stage backend changes without production traffic. Verify process liveness and real database connectivity before connecting a preview.
-3. Deploy the Vercel preview. Review free and paid usage, Clerk settings, CORS, private uploads, push delivery, account isolation, and end-to-end browser results.
-4. Obtain approval for any production migration after reviewing current schema history, reconciliation, backup evidence, and rollback. Apply that migration via the dedicated migration identity.
-5. Record the old Vercel deployment and Cloud Run revision. Promote only an accepted compatible pair. Repeat production smoke tests using disposable accounts and designated groups.
-6. On rollback, restore the previous compatible Vercel deployment and Cloud Run traffic allocation. If the service-worker release caused the regression, publish the compatible worker under a new cache version. Preserve additive database changes during a code rollback and follow the migration runbook for recovery decisions.
-
-No preview or production promotion has been exercised for this revival.
+- Keep production-scoped data separate from preview. Before touching a production database, reconcile available legacy records, confirm backups or accept a fresh-ledger cutover explicitly, and obtain the owner’s separate migration approval. A new database must never be presented as an import of the suspended database.
+- Obtain an accepted, connected preview before promotion. Confirm ordinary Clerk login, sign-up and recovery in addition to ticket-based test sessions. Verify Google OAuth if enabled.
+- Repayment notifications are committed with the settlement and appear in-app independently of a worker. Web Push remains unconfigured pending account-switch and hosted delivery verification. Push delivery requires VAPID keys on the API and a separately scheduled worker. Verify scheduling frequency and quotas before enabling it.
+- Vercel had no Git link on the existing web project when inspected. Connect the authorized GitHub repository only after preview environment variables and deployment gates are in place. Keep `main` as the eventual production branch. The older Cloud Run workflow is a manually dispatched legacy path.
+- Record the last compatible web and API deployment IDs before promoting both. Restore the compatible Vercel aliases on rollback, version service-worker caches forward if required, and preserve additive database migrations. Keep the previous ledger independently recoverable. A healthy API requires both process liveness and PostgreSQL readiness.

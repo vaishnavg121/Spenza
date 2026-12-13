@@ -18,6 +18,9 @@ export const EnvSchema = z
     ALLOWED_ORIGINS: z.string().default("http://localhost:3000"),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
     RECEIPTS_BUCKET_NAME: z.string().optional(),
+    RECEIPTS_STORAGE: z.enum(["gcs", "supabase"]).default("gcs"),
+    SUPABASE_URL: z.url({ protocol: /^https$/ }).optional(),
+    SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
     VAPID_PUBLIC_KEY: z.string().optional(),
     VAPID_PRIVATE_KEY: z.string().optional(),
     VAPID_SUBJECT: z.string().optional(),
@@ -26,6 +29,11 @@ export const EnvSchema = z
     GROUP_INVITE_SECRET: z.string().min(32).optional(),
   })
   .superRefine((data, ctx) => {
+    if (data.RECEIPTS_STORAGE === "supabase") {
+      for (const field of ["RECEIPTS_BUCKET_NAME", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"] as const) {
+        if (!data[field]) ctx.addIssue({ code: "custom", path: [field], message: `${field} is required for Supabase receipts` });
+      }
+    }
     if (data.NODE_ENV === "production") {
       if (!data.DATABASE_URL) {
         ctx.addIssue({

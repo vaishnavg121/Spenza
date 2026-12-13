@@ -25,4 +25,11 @@ describe("database environment configuration", () => {
     const DATABASE_URL = "postgresql://database.example.test/spenza";
     expect(EnvSchema.parse({ ...productionConfig, DATABASE_URL }).DATABASE_URL).toBe(DATABASE_URL);
   });
+
+  it("requires all private-storage settings for the Supabase adapter", () => {
+    const parsed = EnvSchema.safeParse({ RECEIPTS_STORAGE: "supabase" });
+    expect(parsed.error?.issues.map((issue) => issue.path[0])).toEqual([
+      "RECEIPTS_BUCKET_NAME", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY",
+    ]);
+  });
 });

@@ -64,6 +64,7 @@ export class ReceiptService {
       uploadUrl: signedUpload.uploadUrl,
       objectKey: signedUpload.objectKey,
       method: signedUpload.method,
+      bodyEncoding: signedUpload.bodyEncoding,
       headers: signedUpload.headers,
     });
   }
@@ -90,6 +91,7 @@ export class ReceiptService {
     if (receipt.status === "READY") {
       return serializeReceipt(receipt);
     }
+    if (receipt.status === "DELETED") throw new NotFoundError("Receipt not found");
 
     const isValid = await this.storageAdapter.verifyObjectMetadata(receipt.objectKey, receipt.contentType, receipt.sizeBytes);
     if (!isValid) {
@@ -97,7 +99,21 @@ export class ReceiptService {
     }
 
     const updated = await this.repository.markReceiptReady(receiptId);
+    if (!updated) throw new NotFoundError("Receipt not found");
     return serializeReceipt(updated);
+  }
+
+  async removeReceipt(actorUserId: string, groupId: string, receiptId: string): Promise<void> {
+    if (!await this.groupRepository.findMember(groupId, actorUserId)) throw new NotFoundError("Group not found");
+    const receipt = await this.repository.getReceiptById(receiptId);
+    if (!receipt || receipt.groupId !== groupId || !receipt.objectKey.startsWith(`receipts/${groupId}/`)) {
+      throw new NotFoundError("Receipt not found");
+    }
+    if (receipt.uploaderId !== actorUserId) throw new ForbiddenError("You can only remove your own receipts");
+
+    // Preserve the attachment metadata for audit and stop issuing new read links first.
+    await this.repository.markReceiptDeleted(receiptId);
+    await this.storageAdapter.deleteObject(receipt.objectKey);
   }
 
   async getReceiptUrl(actorUserId: string, groupId: string, receiptId: string): Promise<string> {
@@ -120,7 +136,7 @@ export class ReceiptService {
 
   async listExpenseReceipts(actorUserId: string, groupId: string, expenseId: string): Promise<ReceiptResponse[]> {
     const member = await this.groupRepository.findMember(groupId, actorUserId);
-    if (!member || !await this.repository.expenseExistsInGroup(expenseId, groupId)) {
+    if (!member || !await this.repository.expenseExistsInGroup(expenseId, groupId, true)) {
       throw new NotFoundError("Expense not found");
     }
 

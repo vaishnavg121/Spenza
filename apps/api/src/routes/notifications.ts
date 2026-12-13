@@ -1,10 +1,17 @@
 import express, { Router, Request, Response, NextFunction } from "express";
-import { PushSubscriptionSchema, NotificationPageSchema } from "@spenza/contracts";
+import { PushSubscriptionSchema } from "@spenza/contracts";
+import { z } from "zod";
 import { ConflictError, UnauthorizedError } from "../errors/app-error.js";
 import { requireAuthenticatedActor } from "../middleware/auth.js";
 import { notificationService as defaultNotificationService } from "../notifications/notification-composition.js";
 import { getTrustedClerkIdentity } from "../identity/clerk-identity.js";
 import { identityService } from "../identity/identity-composition.js";
+
+const NotificationsQuery = z.object({
+  cursor: z.string().min(1).max(512).optional(),
+  limit: z.string().regex(/^([1-9]|[1-9]\d|100)$/).transform(Number).optional().default(20),
+}).strict();
+const MarkReadInput = z.object({ notificationId: z.string().min(1).max(200).optional() }).strict();
 
 async function defaultActorResolver(request: Request): Promise<string> {
   if (!request.actor?.clerkSubject) throw new UnauthorizedError();
@@ -52,8 +59,7 @@ export function createNotificationRouter(service = defaultNotificationService, r
   router.get("/v1/notifications", requireAuthenticatedActor, async (req: Request, res: Response, next: NextFunction) => {
     try {
       const actorUserId = await resolveActor(req);
-      const cursor = req.query.cursor ? String(req.query.cursor) : undefined;
-      const limit = req.query.limit ? Number(req.query.limit) : 20;
+      const { cursor, limit } = NotificationsQuery.parse(req.query);
       const data = await service.listNotifications(actorUserId, cursor, limit);
       res.setHeader("Cache-Control", "private, no-store");
       res.json({ data }); 
@@ -65,7 +71,7 @@ export function createNotificationRouter(service = defaultNotificationService, r
   router.post("/v1/notifications/mark-read", requireAuthenticatedActor, async (req: Request, res: Response, next: NextFunction) => {
     try {
       const actorUserId = await resolveActor(req);
-      const { notificationId } = req.body;
+      const { notificationId } = MarkReadInput.parse(req.body);
       await service.markAsRead(actorUserId, notificationId);
       res.setHeader("Cache-Control", "private, no-store");
       res.status(200).json({ data: { success: true } });

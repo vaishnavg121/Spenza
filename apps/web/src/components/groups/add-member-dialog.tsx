@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { GroupResponse } from "@spenza/contracts";
-import { getFriends } from "@/actions/friends";
+import { getFriends } from "@/lib/api-friends";
 import { addGroupMemberApi } from "@/lib/api-groups";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";

@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import type { SettlementResponse } from "@spenza/contracts";
+import { env } from "../config/env.js";
 import { projectMinorToLegacyMajor } from "../expenses/money.js";
 import type { LedgerExpense, LedgerSettlement } from "./balance-engine.js";
 
@@ -283,17 +284,31 @@ class PrismaSettlementDataAccess implements SettlementDataAccess {
       },
     });
 
-    await this.prisma.outboxEvent.create({
+    const notification = await this.prisma.notification.create({
       data: {
-        type: "SETTLEMENT_MADE",
-        payload: {
-          userId: input.receiverId,
-          title: "New Payment",
-          body: `You received a payment.`,
-          type: "SETTLEMENT_COMPLETED",
-        },
+        userId: input.receiverId,
+        title: "Repayment recorded",
+        body: "A repayment to you was recorded in one of your groups.",
+        type: "SETTLEMENT_COMPLETED",
+        link: `/dashboard/groups/${input.groupId}`,
       },
     });
+
+    if (env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY) {
+      await this.prisma.outboxEvent.create({
+        data: {
+          type: "SETTLEMENT_MADE",
+          payload: {
+            userId: notification.userId,
+            title: notification.title,
+            body: notification.body,
+            type: notification.type,
+            url: notification.link,
+            notificationId: notification.id,
+          },
+        },
+      });
+    }
 
     return mapSettlement(created);
   }

@@ -98,7 +98,7 @@ export function ExpenseDetailDialog({ expense, groupId, members, currentUserId }
             </section>
             <section className="space-y-2">
               <h3 className="font-semibold">Receipts</h3>
-              <ReceiptManager groupId={groupId} expenseId={current.id} />
+              <ReceiptManager groupId={groupId} expenseId={current.id} currentUserId={currentUserId} />
             </section>
             {!current.voidedAt ? <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:justify-end">
               <Button variant="outline" onClick={() => setEditing(true)}><Pencil className="mr-2 size-4" />Edit expense</Button>

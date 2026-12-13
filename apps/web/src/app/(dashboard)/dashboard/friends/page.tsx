@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getFriends, getOutgoingRequests, getPendingRequests, acceptFriendRequest, declineFriendRequest } from "@/actions/friends";
+import { getFriends, getOutgoingRequests, getPendingRequests, acceptFriendRequest, declineFriendRequest } from "@/lib/api-friends";
 import { AddFriendDialog } from "@/components/friends/add-friend-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -32,27 +32,21 @@ export default function FriendsPage() {
 
   const acceptMutation = useMutation({
     mutationFn: acceptFriendRequest,
-    onSuccess: (result) => {
-      if (!result.ok) {
-        toast.error(result.message);
-        return;
-      }
+    onSuccess: () => {
       toast.success("Friend request accepted!");
       queryClient.invalidateQueries({ queryKey: ["friends"] });
       queryClient.invalidateQueries({ queryKey: ["friend-requests"] });
     },
+    onError: (error) => toast.error(error.message),
   });
 
   const declineMutation = useMutation({
     mutationFn: declineFriendRequest,
-    onSuccess: (result) => {
-      if (!result.ok) {
-        toast.error(result.message);
-        return;
-      }
+    onSuccess: () => {
       toast.success("Friend request declined");
       queryClient.invalidateQueries({ queryKey: ["friend-requests"] });
     },
+    onError: (error) => toast.error(error.message),
   });
 
   return (

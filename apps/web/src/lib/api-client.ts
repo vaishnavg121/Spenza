@@ -1,4 +1,9 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+export function apiBaseUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_API_URL;
+  if (configured) return configured;
+  if (process.env.NODE_ENV !== "production") return "http://localhost:4000";
+  throw new Error("Spenza’s API is not configured for this deployment.");
+}
 
 async function apiRequest(
   path: string,
@@ -10,10 +15,11 @@ async function apiRequest(
     throw new Error("You’re offline. Reconnect and try again to save changes.");
   }
 
-  const url = new URL(path.startsWith("/") ? path : `/${path}`, API_BASE_URL);
+  const baseUrl = apiBaseUrl();
+  const url = new URL(path.startsWith("/") ? path : `/${path}`, baseUrl);
 
   // Security check: Only attach Authorization header if targeting configured API origin
-  const apiOrigin = new URL(API_BASE_URL).origin;
+  const apiOrigin = new URL(baseUrl).origin;
   const isTargetingApiOrigin = url.origin === apiOrigin;
 
   let token = explicitToken;

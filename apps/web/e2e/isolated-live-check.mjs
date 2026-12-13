@@ -62,7 +62,7 @@ async function actor(browser, index, invitePath='/dashboard') {
  const profile = ok(await call(page, '/v1/me'), 'real JWT profile');
  assert.equal(profile.email, email);
  assert.equal(profile.emailVerified, true);
- return { page, id: profile.id };
+ return { page, id: profile.id, email };
 }
 
 async function createActors(browser, indices) {
@@ -97,6 +97,28 @@ async function main() {
   assert.equal(deniedGroup.code, 'NOT_FOUND');
   assert.equal((await call(b.page, base)).data.members.length, 3);
   console.log('Five development Clerk accounts mapped to PostgreSQL; guest invite navigation and mobile acceptance passed');
+
+  const reciprocal = await Promise.all([
+   call(d.page, '/v1/friend-requests', 'POST', { email: e.email }),
+   call(e.page, '/v1/friend-requests', 'POST', { email: d.email }),
+  ]);
+  assert.deepEqual(reciprocal.map(({ status }) => status).sort(), [201, 409]);
+  const [sender, recipient] = reciprocal[0].status === 201 ? [d, e] : [e, d];
+  const createdRequest = reciprocal.find(({ status }) => status === 201).data.friendshipId;
+  assert.equal((await call(sender.page, '/v1/friend-requests/outgoing')).data[0].id, createdRequest);
+  assert.equal((await call(recipient.page, '/v1/friend-requests/incoming')).data[0].id, createdRequest);
+  const unrelatedResponse = await call(a.page, `/v1/friend-requests/${createdRequest}/accept`, 'POST');
+  assert.equal(unrelatedResponse.status, 404);
+  await recipient.page.goto(`${localWeb}/dashboard/friends`);
+  await recipient.page.getByRole('tab', { name: /Friend Requests/ }).click();
+  await recipient.page.getByRole('button', { name: 'Accept', exact: true }).click();
+  await recipient.page.getByRole('tab', { name: 'My Friends', exact: true }).click();
+  await expect(recipient.page.getByText(sender.email, { exact: true })).toBeVisible();
+  assert((await call(sender.page, '/v1/friends')).data.some(friend => friend.id === recipient.id));
+  const decline = ok(await call(c.page, '/v1/friend-requests', 'POST', { email: d.email }), 'send decline fixture');
+  assert.equal((await call(d.page, `/v1/friend-requests/${decline.friendshipId}/decline`, 'POST')).status, 204);
+  assert.equal((await prisma.friendship.findUnique({where:{id:decline.friendshipId}})).status, 'DECLINED');
+  console.log('Reciprocal friend-request race, outbox, inbox, browser accept, and persisted decline passed');
   await b.page.goto(`${localWeb}/dashboard/profile`);
   await b.page.getByLabel('Display name').fill('Mobile profile verification');
   await b.page.getByText('Teal', { exact: true }).click();
@@ -154,6 +176,15 @@ async function main() {
   }
   const before = await balances();
   const payment = ok(await call(b.page, `${base}/settlements`, 'POST', { receiverId: a.id, amountMinor: '25', currency: 'INR' }, randomUUID()), 'partial settlement');
+  const notifications = ok(await call(a.page, '/v1/notifications'), 'receive repayment notification');
+  const repayment = notifications.data.find(item => item.type === 'SETTLEMENT_COMPLETED' && item.link === `/dashboard/groups/${group.id}`);
+  assert(repayment && !repayment.isRead);
+  assert(!(ok(await call(b.page, '/v1/notifications'), 'sender notifications').data.some(item => item.id === repayment.id)));
+  await a.page.goto(`${localWeb}/dashboard`);
+  await a.page.getByRole('button', { name: /Notifications \(1 unread\)/ }).click();
+  await a.page.getByRole('menuitem', { name: /Repayment recorded/ }).click();
+  await a.page.waitForURL(url => url.pathname === `/dashboard/groups/${group.id}`);
+  await expect.poll(async () => (await prisma.notification.findUnique({ where: { id: repayment.id } })).isRead).toBe(true);
   const after = await balances();
   assert.equal(after.get(b.id)-before.get(b.id), 25n);
   ok(await call(b.page, `${base}/settlements/${payment.id}/reverse`, 'POST', {}, randomUUID()), 'reversal');
@@ -217,7 +248,28 @@ async function main() {
   assert.equal(deniedReceipt.status, 404);
   assert.equal(deniedReceipt.code, 'NOT_FOUND');
   assert.equal(await prisma.receipt.count({ where: { id: receipt.id, status: 'READY' } }), 1);
-  console.log('Private receipt upload, authorization and database metadata passed using the local storage adapter');
+  assert.equal((await call(b.page, `${base}/receipts/${receipt.id}`, 'DELETE')).status, 403);
+
+  await a.page.goto(`${localWeb}/dashboard/groups/${group.id}`);
+  await a.page.getByRole('button', { name: new RegExp(`${tag} EXACT`) }).click();
+  const receiptDialog = a.page.getByRole('dialog', { name: `${tag} EXACT` });
+  const removeButton = receiptDialog.getByRole('button', { name: 'Remove receipt 1' });
+  await removeButton.click();
+  await receiptDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(receiptDialog.getByRole('button', { name: 'Receipt 1', exact: true })).toBeVisible();
+  await removeButton.click();
+  await receiptDialog.getByRole('button', { name: 'Confirm removal' }).click();
+  await expect(receiptDialog.getByRole('button', { name: 'Add Receipt', exact: true })).toBeVisible();
+  assert.equal((await call(a.page, `${base}/receipts/${receipt.id}`, 'DELETE')).status, 204);
+  assert.equal((await call(a.page, `${base}/receipts/${receipt.id}/url`)).status, 404);
+  assert.equal((await prisma.receipt.findUnique({ where: { id: receipt.id } })).status, 'DELETED');
+
+  const picker = a.page.waitForEvent('filechooser');
+  await receiptDialog.getByRole('button', { name: 'Add Receipt', exact: true }).click();
+  await (await picker).setFiles({ name: 'receipt.png', mimeType: 'image/png', buffer: receiptFile });
+  await expect(receiptDialog.getByRole('button', { name: 'Receipt 1', exact: true })).toBeVisible();
+  assert.equal(await prisma.receipt.count({ where: { expenseId: created[1].id, status: 'READY' } }), 1);
+  console.log('Private receipt upload, authorization, browser removal and reattachment passed using the local storage adapter');
 
   const [f, g] = await createActors(browser, [6, 7]);
   for (const member of [d, e, f, g]) {
