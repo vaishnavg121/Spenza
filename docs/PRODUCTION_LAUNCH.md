@@ -46,7 +46,7 @@ The configured checkout was clean and matched the verified GitHub commit. Work p
 | Milestone | State |
 | --- | --- |
 | R1 restore and baseline | Verified locally, including fresh migration replay. Production-shaped data, recorded historical migrations, and restores remain to be reconciled. |
-| R2 authentication and account | Verified primary Clerk email is required for identity resolution. Account session transitions discard private query data. Mobile profile and avatar persistence passed in the authenticated browser. Normal signup, email verification, login, recovery, Google, and physical-device/PWA sessions are open. |
+| R2 authentication and account | Verified primary Clerk email is required for identity resolution. Account session transitions discard private query data. Mobile profile persistence and the ordinary password sign-in form with Clerk’s development email challenge passed. Signup, new-account email verification, recovery, Google OAuth, and physical-device/PWA sessions are open. |
 | R3 feature and financial verification | Four split methods with two payers, independent exact allocations, single-unit rounding, invalid allocation atomicity, idempotent replay, PostgreSQL persistence, cross-account denial, concurrent edit, void, partial repayment, reversal and seven-person zero sum passed. The isolated browser run also passed reciprocal friend requests, acceptance and decline, receipt removal and reattachment, and recipient-only repayment notifications with group navigation and persisted read state. Hosted receipt storage, advanced expense editing and full failure injection remain open. |
 | R4 UI and UX | Refined the public site, added privacy and terms pages, corrected the signup link, added currency-aware search, built-in profile avatars, a multi-payer creation form and appearance selection. Public navigation and overflow passed from 320px to 1920px. Broader authenticated interaction and physical-device audits are open. |
 | R5 PWA, performance and accessibility | Production-mode Chrome verified service-worker registration, the manifest, cache exclusions, offline navigation and recovery. The worker waits for an explicit update request. Financial mutations reject offline and TanStack Query will not queue them on reconnect. Physical installation, push delivery, WCAG, and performance acceptance remain open. |
@@ -59,15 +59,15 @@ The configured checkout was clean and matched the verified GitHub commit. Work p
 | --- | --- | --- |
 | Frozen install, lint, typecheck, Prisma generation and validation, API and web builds | PASS | Node 24.19.0, pnpm 11.16.0, Next.js 16.4.5, Prisma 5.22.0 |
 | Automated regression suites | PASS | 251 API tests in 32 files and 43 web tests in 10 files. Friends coverage moved from web to API with the feature. |
-| GitHub CI | PASS | [Free-hosting milestone run](https://github.com/vaishnavg121/Spenza/actions/runs/49109942172). |
-| Local Vercel packaging | PASS | Vercel CLI packaged the Express preview as a Node 24 function. Hosted execution remains gated by preview configuration. |
+| GitHub CI | PASS | [Free-hosting milestone run](https://github.com/vaishnavg121/Spenza/actions/runs/49109942172) and [browser acceptance fix run](https://github.com/vaishnavg121/Spenza/actions/runs/49110622202). |
+| Local Vercel packaging | PASS | The Express preview packaged as a Node 24 function, with the default app export and Linux Prisma engine verified. A copied development environment file was removed from the local build output. Hosted execution remains gated by preview configuration. |
 | Compiled API | PASS | Both local runtime configurations returned 200 for liveness and PostgreSQL readiness and 401 for a signed-out profile request. |
 | Standalone public browser smoke | PASS | 20 tests across Chrome, mobile Chrome emulation, Edge, Firefox and Playwright WebKit. Two WebKit navigations stalled on the dev server and passed on the standalone server. |
 | Responsive public browser checks | PASS | Navigation, keyboard installation help and overflow checks at 320, 360, 390, 412, 480, 768, 1024, 1366, 1440 and 1920 CSS pixels. Desktop and mobile screenshots captured locally. |
 | Tracked-history credential screening | PASS for the targeted patterns | Matched credential-shaped strings in vendored Prisma setup examples. No application Clerk secret, GitHub token, Google API key, private key or live database connection was identified by this limited scan. |
 | Production readiness | BLOCKED | Marketplace terms acceptance is required to provision the free replacement database and receipt bucket. Hosted preview acceptance, legacy-data reconciliation or fresh-ledger authorization, and separate production migration approval remain outstanding. |
 
-The local fixture performs ticket-based Clerk sessions with newly created development users. It does not exercise ordinary email/password registration, Google OAuth, account recovery, or device restarts. Some local redirects logged a Clerk development-session refresh warning. These remain tracked in the authentication acceptance gate.
+The seven-user fixture uses ticket-based sessions for development accounts. A separate browser test completed ordinary password sign-in and the development email challenge on an existing disposable account. Registration, Google OAuth, account recovery, device restarts, and the Clerk development-session refresh warning remain tracked in the authentication acceptance gate.
 
 ## Deployment and rollback gates
 

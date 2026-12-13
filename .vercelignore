@@ -1,0 +1,5 @@
+**/.env
+**/.env.*
+**/.pnpm-store/
+**/playwright-report/
+**/test-results/
