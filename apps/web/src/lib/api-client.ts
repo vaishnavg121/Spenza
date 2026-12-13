@@ -1,5 +1,6 @@
 export function apiBaseUrl(): string {
   const configured = process.env.NEXT_PUBLIC_API_URL;
+  if (configured === "same-origin" && typeof window !== "undefined") return window.location.origin;
   if (configured) return configured;
   if (process.env.NODE_ENV !== "production") return "http://localhost:4000";
   throw new Error("Spenza’s API is not configured for this deployment.");

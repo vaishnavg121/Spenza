@@ -12,8 +12,9 @@ function createStorageAdapter(): StorageAdapter {
   const bucketName = env.RECEIPTS_BUCKET_NAME || process.env.RECEIPTS_BUCKET_NAME;
 
   if (env.RECEIPTS_STORAGE === "supabase") {
-    if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY || !bucketName) throw new Error("Supabase receipt storage is not configured");
-    return new SupabaseStorageAdapter(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, bucketName);
+    const serverKey = env.SUPABASE_SECRET_KEY ?? env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!env.SUPABASE_URL || !serverKey || !bucketName) throw new Error("Supabase receipt storage is not configured");
+    return new SupabaseStorageAdapter(env.SUPABASE_URL, serverKey, bucketName);
   }
 
   if (isProduction) {

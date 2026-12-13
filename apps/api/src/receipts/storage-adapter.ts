@@ -124,7 +124,9 @@ export class SupabaseStorageAdapter implements StorageAdapter {
 
   constructor(url: string, serviceKey: string, private readonly bucket: string) {
     const storageUrl = new URL("/storage/v1", url).href;
-    this.client = new StorageClient(storageUrl, { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` });
+    const headers: Record<string, string> = { apikey: serviceKey };
+    if (!serviceKey.startsWith("sb_secret_")) headers.Authorization = `Bearer ${serviceKey}`;
+    this.client = new StorageClient(storageUrl, headers);
   }
 
   async generateUploadUrl(objectKey: string): Promise<SignedUpload> {

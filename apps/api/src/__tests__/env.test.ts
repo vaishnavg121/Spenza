@@ -29,7 +29,13 @@ describe("database environment configuration", () => {
   it("requires all private-storage settings for the Supabase adapter", () => {
     const parsed = EnvSchema.safeParse({ RECEIPTS_STORAGE: "supabase" });
     expect(parsed.error?.issues.map((issue) => issue.path[0])).toEqual([
-      "RECEIPTS_BUCKET_NAME", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY",
+      "RECEIPTS_BUCKET_NAME", "SUPABASE_URL", "SUPABASE_SECRET_KEY",
     ]);
+  });
+
+  it("accepts an opaque server key or a legacy service-role key for private receipts", () => {
+    const config = { RECEIPTS_STORAGE: "supabase", RECEIPTS_BUCKET_NAME: "test", SUPABASE_URL: "https://preview.example.test" };
+    expect(EnvSchema.safeParse({ ...config, SUPABASE_SECRET_KEY: "sb_secret_example" }).success).toBe(true);
+    expect(EnvSchema.safeParse({ ...config, SUPABASE_SERVICE_ROLE_KEY: "legacy-jwt" }).success).toBe(true);
   });
 });

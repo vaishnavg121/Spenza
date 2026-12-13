@@ -20,6 +20,7 @@ export const EnvSchema = z
     RECEIPTS_BUCKET_NAME: z.string().optional(),
     RECEIPTS_STORAGE: z.enum(["gcs", "supabase"]).default("gcs"),
     SUPABASE_URL: z.url({ protocol: /^https$/ }).optional(),
+    SUPABASE_SECRET_KEY: z.string().startsWith("sb_secret_").optional(),
     SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
     VAPID_PUBLIC_KEY: z.string().optional(),
     VAPID_PRIVATE_KEY: z.string().optional(),
@@ -30,8 +31,11 @@ export const EnvSchema = z
   })
   .superRefine((data, ctx) => {
     if (data.RECEIPTS_STORAGE === "supabase") {
-      for (const field of ["RECEIPTS_BUCKET_NAME", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"] as const) {
+      for (const field of ["RECEIPTS_BUCKET_NAME", "SUPABASE_URL"] as const) {
         if (!data[field]) ctx.addIssue({ code: "custom", path: [field], message: `${field} is required for Supabase receipts` });
+      }
+      if (!data.SUPABASE_SECRET_KEY && !data.SUPABASE_SERVICE_ROLE_KEY) {
+        ctx.addIssue({ code: "custom", path: ["SUPABASE_SECRET_KEY"], message: "A Supabase server key is required for receipts" });
       }
     }
     if (data.NODE_ENV === "production") {

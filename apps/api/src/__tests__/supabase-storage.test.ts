@@ -11,7 +11,7 @@ describe("Supabase receipt storage", () => {
   it("requests a signed non-overwriting upload in the private bucket", async () => {
     const request = vi.fn().mockResolvedValue(Response.json({ url: `/object/upload/sign/${bucket}/${objectKey}?token=stub` }));
     vi.stubGlobal("fetch", request);
-    const adapter = new SupabaseStorageAdapter(origin, "test-service-key", bucket);
+    const adapter = new SupabaseStorageAdapter(origin, "sb_secret_example", bucket);
 
     await expect(adapter.generateUploadUrl(objectKey)).resolves.toEqual({
       uploadUrl: `${origin}/storage/v1/object/upload/sign/${bucket}/${objectKey}?token=stub`,
@@ -19,7 +19,10 @@ describe("Supabase receipt storage", () => {
     });
     const [url, init] = request.mock.calls[0];
     expect(String(url)).toBe(`${origin}/storage/v1/object/upload/sign/${bucket}/${objectKey}`);
-    expect(new Headers(init.headers).get("x-upsert")).not.toBe("true");
+    const headers = new Headers(init.headers);
+    expect(headers.get("x-upsert")).not.toBe("true");
+    expect(headers.get("apikey")).toBe("sb_secret_example");
+    expect(headers.has("authorization")).toBe(false);
   });
 
   it("checks recorded metadata and the downloaded file signature before readiness", async () => {
