@@ -42,13 +42,16 @@ export async function sendFriendRequest(actorId: string, email: string): Promise
   }
 
   const normalizedEmail = parsedEmail.data.toLowerCase();
-  const targetUser = await prisma.user.findFirst({
+  const matches = await prisma.user.findMany({
     where: { email: { equals: normalizedEmail, mode: "insensitive" } },
+    select: { id: true },
+    take: 2,
   });
 
-  if (!targetUser) {
+  if (matches.length !== 1) {
     return friendRequestFailure("USER_NOT_FOUND", "No Spenza account was found for this email");
   }
+  const [targetUser] = matches;
 
   if (targetUser.id === actorId) {
     return friendRequestFailure("CANNOT_ADD_SELF", "You cannot send a friend request to yourself");
@@ -76,7 +79,6 @@ export async function sendFriendRequest(actorId: string, email: string): Promise
     }
     throw error;
   }
-
 }
 
 export function acceptFriendRequest(actorId: string, friendshipId: string): Promise<FriendRequestMutationResult> {

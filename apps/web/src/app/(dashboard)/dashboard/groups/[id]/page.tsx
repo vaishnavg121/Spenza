@@ -182,7 +182,7 @@ export default function GroupDetailsPage({ params }: { params: Promise<{ id: str
           </TabsTrigger>
         </TabsList>
         <TabsContent value="expenses" className="pt-5 sm:pt-6">
-          <GroupExpenseList groupId={group.id} currentUserId={currentUserId} currency={group.currency} members={group.members} />
+          <GroupExpenseList groupId={group.id} currentUserId={currentUserId} isArchived={group.isArchived} members={group.members} />
         </TabsContent>
         <TabsContent value="balances" className="pt-5 sm:pt-6">
           <BalancesList groupId={group.id} members={membersForComponents} currentUserId={currentUserId} />

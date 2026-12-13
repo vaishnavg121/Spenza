@@ -142,6 +142,35 @@ describe("ReceiptService", () => {
     await expect(service.getReceiptUrl("user_1", "group_1", ticket.id)).rejects.toBeInstanceOf(NotFoundError);
   });
 
+  it("revokes an unused upload ticket when its pending receipt is removed", async () => {
+    const { storage, service } = setup();
+    const bytes = Buffer.from("89504e470d0a1a0a", "hex");
+    const ticket = await service.createUploadRequest("user_1", "group_1", {
+      expenseId: "expense_1", contentType: "image/png", sizeBytes: bytes.byteLength,
+    });
+
+    await service.removeReceipt("user_1", "group_1", ticket.id);
+
+    expect(storage.acceptUpload(uploadToken(ticket.uploadUrl), "image/png", bytes)).toEqual({ ok: false, reason: "NOT_FOUND" });
+    await expect(service.finalizeUpload("user_1", "group_1", ticket.id)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("keeps a receipt private after removal starts and permits retry after storage failure", async () => {
+    const { storage, service } = setup();
+    const bytes = Buffer.from("89504e470d0a1a0a", "hex");
+    const ticket = await service.createUploadRequest("user_1", "group_1", {
+      expenseId: "expense_1", contentType: "image/png", sizeBytes: bytes.byteLength,
+    });
+    expect(storage.acceptUpload(uploadToken(ticket.uploadUrl), "image/png", bytes)).toEqual({ ok: true });
+    await service.finalizeUpload("user_1", "group_1", ticket.id);
+    vi.spyOn(storage, "removeReceiptBytes").mockRejectedValueOnce(new Error("Storage unavailable"));
+
+    await expect(service.removeReceipt("user_1", "group_1", ticket.id)).rejects.toThrow("Storage unavailable");
+    await expect(service.getReceiptUrl("user_1", "group_1", ticket.id)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(service.removeReceipt("user_1", "group_1", ticket.id)).resolves.toBeUndefined();
+    expect(await storage.verifyObjectMetadata(ticket.objectKey, "image/png", bytes.byteLength)).toBe(false);
+  });
+
   it("rejects invalid MIME types and oversized files at the contract boundary", () => {
     expect(CreateUploadRequestSchema.safeParse({ expenseId: "expense_1", contentType: "application/pdf", sizeBytes: 100 }).success).toBe(false);
     expect(CreateUploadRequestSchema.safeParse({ expenseId: "expense_1", contentType: "image/png", sizeBytes: 10 * 1024 * 1024 + 1 }).success).toBe(false);

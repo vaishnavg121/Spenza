@@ -10,11 +10,11 @@ import { ExpenseDetailDialog } from "@/components/expenses/expense-detail-dialog
 interface GroupExpenseListProps {
   groupId: string;
   currentUserId: string;
-  currency: string;
+  isArchived: boolean;
   members: GroupMemberResponse[];
 }
 
-export function GroupExpenseList({ groupId, currentUserId, members }: GroupExpenseListProps) {
+export function GroupExpenseList({ groupId, currentUserId, isArchived, members }: GroupExpenseListProps) {
   const { data, isLoading, error } = useQuery({
     queryKey: ["expenses", groupId],
     queryFn: () => fetchExpensesApi(groupId),
@@ -43,7 +43,7 @@ export function GroupExpenseList({ groupId, currentUserId, members }: GroupExpen
 
   return (
     <div className="space-y-4">
-      {expenses.map((expense) => <ExpenseDetailDialog key={expense.id} expense={expense} groupId={groupId} currentUserId={currentUserId} members={members.map((member) => ({ id: member.userId, name: member.user.name, image: member.user.image ?? null }))} />)}
+      {expenses.map((expense) => <ExpenseDetailDialog key={expense.id} expense={expense} groupId={groupId} currentUserId={currentUserId} isArchived={isArchived} members={members.map((member) => ({ id: member.userId, name: member.user.name, image: member.user.image ?? null }))} />)}
     </div>
   );
 }

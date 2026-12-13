@@ -98,7 +98,7 @@ export class ReceiptService {
       throw new UnprocessableEntityError("Object metadata verification failed", "UPLOAD_VERIFICATION_FAILED");
     }
 
-    const updated = await this.repository.markReceiptReady(receiptId);
+    const updated = await this.repository.markReceiptReady(receiptId, groupId, actorUserId);
     if (!updated) throw new NotFoundError("Receipt not found");
     return serializeReceipt(updated);
   }
@@ -113,7 +113,7 @@ export class ReceiptService {
 
     // Preserve the attachment metadata for audit and stop issuing new read links first.
     await this.repository.markReceiptDeleted(receiptId);
-    await this.storageAdapter.deleteObject(receipt.objectKey);
+    await this.storageAdapter.removeReceiptBytes(receipt.objectKey);
   }
 
   async getReceiptUrl(actorUserId: string, groupId: string, receiptId: string): Promise<string> {

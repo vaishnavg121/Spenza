@@ -27,9 +27,10 @@ interface ExpenseDetailDialogProps {
   groupId: string;
   members: Member[];
   currentUserId: string;
+  isArchived: boolean;
 }
 
-export function ExpenseDetailDialog({ expense, groupId, members, currentUserId }: ExpenseDetailDialogProps) {
+export function ExpenseDetailDialog({ expense, groupId, members, currentUserId, isArchived }: ExpenseDetailDialogProps) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [confirmingVoid, setConfirmingVoid] = useState(false);
@@ -98,7 +99,7 @@ export function ExpenseDetailDialog({ expense, groupId, members, currentUserId }
             </section>
             <section className="space-y-2">
               <h3 className="font-semibold">Receipts</h3>
-              <ReceiptManager groupId={groupId} expenseId={current.id} currentUserId={currentUserId} />
+              <ReceiptManager groupId={groupId} expenseId={current.id} currentUserId={currentUserId} canAttach={!isArchived && !current.voidedAt} />
             </section>
             {!current.voidedAt ? <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:justify-end">
               <Button variant="outline" onClick={() => setEditing(true)}><Pencil className="mr-2 size-4" />Edit expense</Button>

@@ -33,4 +33,21 @@ describe("Supabase receipt storage", () => {
     await expect(adapter.verifyObjectMetadata(objectKey, "image/png", bytes.length)).resolves.toBe(true);
     expect(request).toHaveBeenCalledTimes(2);
   });
+
+  it("replaces removed receipt bytes while keeping the original key occupied", async () => {
+    const request = vi.fn().mockResolvedValue(Response.json({ Key: `${bucket}/${objectKey}` }));
+    vi.stubGlobal("fetch", request);
+    const adapter = new SupabaseStorageAdapter(origin, "test-service-key", bucket);
+
+    await adapter.removeReceiptBytes(objectKey);
+
+    const [url, init] = request.mock.calls[0];
+    const headers = new Headers(init.headers);
+    expect(String(url)).toBe(`${origin}/storage/v1/object/${bucket}/${objectKey}`);
+    expect(init.method).toBe("POST");
+    expect(headers.get("x-upsert")).toBe("true");
+    expect(headers.get("content-type")).toBe("image/png");
+    expect(headers.get("cache-control")).toBe("max-age=0");
+    expect(init.body.byteLength).toBeLessThan(100);
+  });
 });

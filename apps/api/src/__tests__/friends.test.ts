@@ -17,7 +17,7 @@ vi.mock("../lib/prisma.js", () => {
   const transaction = {
     $queryRaw: vi.fn(),
     user: {
-      findFirst: mocks.findUser,
+      findMany: mocks.findUser,
     },
     friendship: {
       findFirst: mocks.findFriendship,
@@ -47,14 +47,14 @@ const targetUser = {
 describe("sendFriendRequest", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.findUser.mockResolvedValue(targetUser);
+    mocks.findUser.mockResolvedValue([targetUser]);
     mocks.findFriendship.mockResolvedValue(null);
     mocks.createFriendship.mockResolvedValue({ id: "friendship_1" });
     mocks.updateFriendships.mockResolvedValue({ count: 1 });
   });
 
   it("returns a structured user-not-found result", async () => {
-    mocks.findUser.mockResolvedValue(null);
+    mocks.findUser.mockResolvedValue([]);
 
     await expect(sendFriendRequest(currentUser.id, "missing@example.com")).resolves.toEqual({
       ok: false,
@@ -64,8 +64,17 @@ describe("sendFriendRequest", () => {
     expect(mocks.createFriendship).not.toHaveBeenCalled();
   });
 
+  it("declines a request when a case-insensitive lookup matches multiple legacy accounts", async () => {
+    mocks.findUser.mockResolvedValue([targetUser, { id: "duplicate_legacy_user" }]);
+
+    await expect(sendFriendRequest(currentUser.id, targetUser.email)).resolves.toMatchObject({
+      ok: false, code: "USER_NOT_FOUND",
+    });
+    expect(mocks.createFriendship).not.toHaveBeenCalled();
+  });
+
   it("returns a structured result when adding yourself", async () => {
-    mocks.findUser.mockResolvedValue(currentUser);
+    mocks.findUser.mockResolvedValue([currentUser]);
 
     await expect(sendFriendRequest(currentUser.id, " CURRENT@example.com ")).resolves.toMatchObject({
       ok: false,

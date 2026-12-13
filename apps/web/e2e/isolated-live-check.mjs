@@ -6,6 +6,7 @@ import { chromium, expect } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 const localWeb = process.env.SPENZA_E2E_WEB_URL ?? 'http://localhost:3000';
 const localApi = process.env.SPENZA_E2E_API_URL ?? 'http://localhost:4000';
+const wrongPartyApi = process.env.SPENZA_E2E_WRONG_PARTY_API_URL;
 const env = parseEnv(fs.readFileSync('.env.local', 'utf8'));
 const database = parseEnv(fs.readFileSync('.env', 'utf8')).DATABASE_URL;
 assert(env.CLERK_SECRET_KEY.startsWith('sk_test_'));
@@ -13,7 +14,7 @@ if (process.env.SPENZA_DISPOSABLE_DATABASE !== '1') {
   throw new Error('Set SPENZA_DISPOSABLE_DATABASE=1 only for a fresh disposable local PostgreSQL database.');
 }
 const loopback = new Set(['localhost', '127.0.0.1', '[::1]']);
-for (const endpoint of [localWeb, localApi, database]) {
+for (const endpoint of [localWeb, localApi, database, wrongPartyApi].filter(Boolean)) {
   assert(loopback.has(new URL(endpoint).hostname), 'Live checks require loopback endpoints');
 }
 const prisma = new PrismaClient({datasourceUrl: database});
@@ -26,13 +27,13 @@ async function clerk(path, method, body) {
  if (!response.ok) throw new Error(`Clerk ${method} ${path.split('/').filter(s => !s.startsWith('user_')).join('/')} returned ${response.status}: ${data.errors?.map(e => e.code).join(',')}`);
  return data;
 }
-async function call(page, path, method='GET', body, key) {
+async function call(page, path, method='GET', body, key, api=localApi) {
  return page.evaluate(async ({ url, method, body, key }) => {
   const bearer = await window.Clerk.session.getToken();
   const response = await fetch(url, { method, headers: { Authorization: `Bearer ${bearer}`, ...(body ? { 'Content-Type': 'application/json' } : {}), ...(key ? { 'Idempotency-Key': key } : {}) }, body: body && JSON.stringify(body) });
   const json = response.status === 204 ? {} : await response.json();
   return { status: response.status, data: json.data, code: json.error?.code };
- }, { url: localApi+path, method, body, key });
+ }, { url: api+path, method, body, key });
 }
 function ok(result, message) {
  if (result.status < 200 || result.status >= 300) throw new Error(`${message}: ${result.status} ${result.code}`);
@@ -76,6 +77,11 @@ async function main() {
  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHROMIUM_CHANNEL });
  try {
   const a = await actor(browser, 1);
+  if (wrongPartyApi) {
+   const denied = await call(a.page, '/v1/me', 'GET', undefined, undefined, wrongPartyApi);
+   assert.equal(denied.status, 401, 'the API must reject a Clerk session from an unapproved web origin');
+   console.log('Real Clerk JWT accepted by the configured API and denied by an API with a different authorized party');
+  }
   const group = ok(await call(a.page, '/v1/groups', 'POST', { name: `${tag} restaurant`, currency: 'INR' }), 'create group');
   const base = `/v1/groups/${group.id}`;
   const invite = ok(await call(a.page, `${base}/invites`, 'POST', {}), 'create invite');
@@ -168,15 +174,30 @@ async function main() {
   ]);
   assert.deepEqual(changes.map(c => c.status).sort(), [200,409]);
   const version = changes.find(c => c.status === 200).data.version;
+  const pendingFile = fs.readFileSync('public/avatars/coral.png');
+  const pendingReceipt = ok(await call(a.page, `${base}/receipts/upload-requests`, 'POST', {
+   expenseId: equal.id, contentType: 'image/png', sizeBytes: pendingFile.length,
+  }), 'receipt upload request on active expense');
+  const pendingUpload = new URL(pendingReceipt.uploadUrl, localApi);
+  assert.equal(pendingUpload.origin, new URL(localApi).origin);
+  assert.equal((await fetch(pendingUpload, { method: 'PUT', headers: { 'Content-Type': 'image/png' }, body: pendingFile })).status, 204);
   ok(await call(a.page, `${base}/expenses/${equal.id}/void`, 'POST', { expectedVersion: version }, randomUUID()), 'void expense');
+  assert.equal((await call(a.page, `${base}/receipts/${pendingReceipt.id}/finalize`, 'POST', {})).status, 404);
+  assert.equal((await prisma.receipt.findUnique({ where: { id: pendingReceipt.id } })).status, 'PENDING');
+  assert.equal((await call(a.page, `${base}/receipts/${pendingReceipt.id}`, 'DELETE')).status, 204);
   async function balances() {
    const snapshot = ok(await call(b.page, `${base}/balances`), 'group balances');
    assert.equal(snapshot.members.reduce((sum, row) => sum + BigInt(row.netMinor), 0n), 0n);
    return new Map(snapshot.members.map(row => [row.userId, BigInt(row.netMinor)]));
   }
   const before = await balances();
-  const payment = ok(await call(b.page, `${base}/settlements`, 'POST', { receiverId: a.id, amountMinor: '25', currency: 'INR' }, randomUUID()), 'partial settlement');
+  const paymentInput = { receiverId: a.id, amountMinor: '25', currency: 'INR' };
+  const paymentKey = randomUUID();
+  const payment = ok(await call(b.page, `${base}/settlements`, 'POST', paymentInput, paymentKey), 'partial settlement');
+  const replayedPayment = ok(await call(b.page, `${base}/settlements`, 'POST', paymentInput, paymentKey), 'replayed partial settlement');
+  assert.equal(replayedPayment.id, payment.id);
   const notifications = ok(await call(a.page, '/v1/notifications'), 'receive repayment notification');
+  assert.equal(notifications.data.length, 1);
   const repayment = notifications.data.find(item => item.type === 'SETTLEMENT_COMPLETED' && item.link === `/dashboard/groups/${group.id}`);
   assert(repayment && !repayment.isRead);
   assert(!(ok(await call(b.page, '/v1/notifications'), 'sender notifications').data.some(item => item.id === repayment.id)));

@@ -19,12 +19,13 @@ interface ReceiptManagerProps {
   groupId: string;
   expenseId: string;
   currentUserId: string;
+  canAttach: boolean;
 }
 
 const MAX_RECEIPT_BYTES = 10 * 1024 * 1024;
 const ALLOWED_RECEIPT_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
-export function ReceiptManager({ groupId, expenseId, currentUserId }: ReceiptManagerProps) {
+export function ReceiptManager({ groupId, expenseId, currentUserId, canAttach }: ReceiptManagerProps) {
   const [isUploading, setIsUploading] = useState(false);
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
@@ -106,26 +107,31 @@ export function ReceiptManager({ groupId, expenseId, currentUserId }: ReceiptMan
 
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2">
-      <input
-        type="file"
-        ref={fileInputRef}
-        className="hidden"
-        accept="image/jpeg,image/png,image/webp"
-        onChange={handleFileChange}
-      />
-      <Button
-        variant="outline"
-        size="sm"
-        className="h-8 text-xs text-muted-foreground"
-        onClick={() => fileInputRef.current?.click()}
-        disabled={isUploading || isOffline}
-      >
-        {isUploading ? <Loader2 className="mr-2 h-3 w-3 animate-spin" /> : <Paperclip className="mr-2 h-3 w-3" />}
-        {receipts.length > 0 ? "Add another receipt" : "Add Receipt"}
-      </Button>
+      {canAttach && (
+        <>
+          <input
+            type="file"
+            ref={fileInputRef}
+            className="hidden"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handleFileChange}
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 text-xs text-muted-foreground"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isUploading || isOffline}
+          >
+            {isUploading ? <Loader2 className="mr-2 h-3 w-3 animate-spin" /> : <Paperclip className="mr-2 h-3 w-3" />}
+            {receipts.length > 0 ? "Add another receipt" : "Add Receipt"}
+          </Button>
+        </>
+      )}
 
       {isLoading ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label="Loading receipts" /> : null}
       {isError ? <Button variant="ghost" size="sm" onClick={() => void refetch()}>Retry receipts</Button> : null}
+      {!canAttach && !isLoading && !isError && receipts.length === 0 ? <p className="text-sm text-muted-foreground">No receipts attached</p> : null}
       {receipts.map((receipt, index) => (
         <div key={receipt.id} className="flex flex-wrap items-center gap-1">
         <Button

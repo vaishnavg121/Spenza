@@ -4,7 +4,7 @@ import helmet from "helmet";
 import { pinoHttp } from "pino-http";
 import { logger, safeRequestPath } from "./lib/logger.js";
 import { requestIdMiddleware } from "./middleware/request-id.js";
-import { createCorsMiddleware } from "./middleware/cors.js";
+import { createCorsMiddleware, getAllowedOrigins } from "./middleware/cors.js";
 import { apiRateLimiter } from "./middleware/rate-limit.js";
 import { notFoundHandler } from "./middleware/not-found.js";
 import { errorHandler } from "./middleware/error-handler.js";
@@ -25,13 +25,14 @@ import { createFriendsRouter } from "./routes/friends.js";
 
 export function createApp(): express.Application {
   const app = express();
+  const allowedOrigins = getAllowedOrigins();
 
-  // Trust Google Cloud proxy for correct client IPs
+  // Trust the managed ingress proxy for client IPs.
   app.set('trust proxy', 1);
 
   // 1. Request ID propagation
   app.use(requestIdMiddleware);
-  app.use(clerkMiddleware());
+  app.use(clerkMiddleware({ authorizedParties: allowedOrigins }));
 
   // 2. Pino HTTP logger
   app.use(
@@ -52,7 +53,7 @@ export function createApp(): express.Application {
   app.use(helmet());
 
   // 4. CORS
-  app.use(createCorsMiddleware());
+  app.use(createCorsMiddleware(allowedOrigins));
 
   // 5. Body limits
   app.use(express.json({ limit: "1mb" }));

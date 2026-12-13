@@ -1,9 +1,13 @@
 import cors from "cors";
 import { env } from "../config/env.js";
 
-export function createCorsMiddleware() {
-  const allowedOrigins = env.ALLOWED_ORIGINS.split(",").map((o) => o.trim());
+export function getAllowedOrigins(): string[] {
+  const origins = env.ALLOWED_ORIGINS.split(",").map((origin) => origin.trim()).filter(Boolean);
+  if (origins.length === 0) throw new Error("ALLOWED_ORIGINS must contain a web origin");
+  return origins;
+}
 
+export function createCorsMiddleware(allowedOrigins = getAllowedOrigins()) {
   return cors({
     origin: (origin, callback) => {
       // Allow requests with no origin (e.g. server-to-server or tests)

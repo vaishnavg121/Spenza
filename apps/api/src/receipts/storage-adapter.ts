@@ -13,9 +13,15 @@ export interface SignedUpload {
 export interface StorageAdapter {
   generateUploadUrl(objectKey: string, contentType: string, sizeBytes: number): Promise<SignedUpload>;
   generateDownloadUrl(objectKey: string): Promise<string>;
-  deleteObject(objectKey: string): Promise<void>;
+  removeReceiptBytes(objectKey: string): Promise<void>;
   verifyObjectMetadata(objectKey: string, expectedContentType: string, expectedSizeBytes: number): Promise<boolean>;
 }
+
+// Occupy the key with a blank image so unexpired create-only credentials cannot write there again.
+const REMOVED_RECEIPT_IMAGE = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a4x8AAAAASUVORK5CYII=",
+  "base64",
+);
 
 function matchesImageSignature(bytes: Buffer, contentType: string): boolean {
   switch (contentType) {
@@ -64,7 +70,10 @@ export class MockStorageAdapter implements StorageAdapter {
     return `/v1/local-receipt-downloads/${token}`;
   }
 
-  async deleteObject(objectKey: string): Promise<void> {
+  async removeReceiptBytes(objectKey: string): Promise<void> {
+    for (const [token, upload] of this.uploadTickets) {
+      if (upload.objectKey === objectKey) this.uploadTickets.delete(token);
+    }
     this.objects.delete(objectKey);
   }
 
@@ -130,8 +139,12 @@ export class SupabaseStorageAdapter implements StorageAdapter {
     return data.signedUrl;
   }
 
-  async deleteObject(objectKey: string): Promise<void> {
-    const { error } = await this.client.from(this.bucket).remove([objectKey]);
+  async removeReceiptBytes(objectKey: string): Promise<void> {
+    const { error } = await this.client.from(this.bucket).upload(objectKey, REMOVED_RECEIPT_IMAGE, {
+      contentType: "image/png",
+      cacheControl: "0",
+      upsert: true,
+    });
     if (error) throw new Error("Receipt storage could not remove the object");
   }
 
@@ -192,17 +205,11 @@ export class GcsStorageAdapter implements StorageAdapter {
     return downloadUrl;
   }
 
-  async deleteObject(objectKey: string): Promise<void> {
-    const bucket = this.storage.bucket(this.bucketName);
-    const file = bucket.file(objectKey);
-    
-    try {
-      await file.delete();
-    } catch (error: any) {
-      if (error.code !== 404) {
-        throw error;
-      }
-    }
+  async removeReceiptBytes(objectKey: string): Promise<void> {
+    await this.storage.bucket(this.bucketName).file(objectKey).save(REMOVED_RECEIPT_IMAGE, {
+      resumable: false,
+      metadata: { contentType: "image/png", cacheControl: "private, no-store" },
+    });
   }
 
   async verifyObjectMetadata(objectKey: string, expectedContentType: string, expectedSizeBytes: number): Promise<boolean> {

@@ -1,5 +1,17 @@
 # Database Migration Runbook
 
+## Supabase migration and restore
+
+The replacement uses Supabase Free in a private `spenza` schema. Rehearse with an isolated preview project and use a separate project for production. Obtain the owner's explicit production migration approval after verifying existing-data recovery or documenting explicit authorization to start a fresh ledger.
+
+1. Confirm the destination project, schema, and credentials. Use a migration role and a direct or session-pooled TLS connection for Prisma migrations. Configure `schema=spenza` on that connection. Configure the Express runtime with its separate limited transaction-pooled connection. Source both connections from protected environment settings.
+2. Preserve the previous ledger and receipt objects. Before any changes to an existing production schema, export the schema and its data with `pg_dump` and copy the private receipt objects with their keys. Store both exports in an authorized protected location. Verify a restore to an isolated project and record the backup time, migration state, and verification results.
+3. Reconcile `_prisma_migrations` and schema objects on an isolated restore using the migration history guidance below. On an empty destination, run `pnpm --filter @spenza/web exec prisma migrate deploy` with the isolated migration connection. Follow with `pnpm --filter @spenza/web exec prisma migrate status`. Run production migrations only from an approved migration runner using the protected production connection.
+4. Reconcile user and membership history, expenses, payer contributions, split allocations, settlements and reversals, attachment references, and per-currency balances. Rehearse the legacy minor-unit backfills on an isolated restore if needed. Confirm API readiness and run browser acceptance against the migrated preview before requesting promotion.
+5. Record the last compatible web and API deployment IDs before routing traffic to the new versions. If an application regression occurs, restore compatible aliases and retain additive migrations. If database recovery is needed, pause writes, restore the verified export to an isolated database, reconcile its data and receipt objects, and obtain approval before redirecting production traffic.
+
+## Legacy Cloud SQL procedure
+
 ## Overview
 This runbook covers the exact sequence of steps to safely execute database schema migrations and data backfills for the Spenza production database in Google Cloud SQL.
 
