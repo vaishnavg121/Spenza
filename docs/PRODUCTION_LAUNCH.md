@@ -58,6 +58,7 @@ The configured checkout was clean and matched the verified GitHub commit. Work p
 | --- | --- | --- |
 | Frozen install, lint, typecheck, Prisma generation and validation, API and web builds | PASS | Node 24.19.0, pnpm 11.16.0, Next.js 16.4.5, Prisma 5.22.0 |
 | Automated regression suites | PASS | 234 API tests in 30 files and 56 web tests in 11 files |
+| GitHub CI | PASS | [GitHub Actions run](https://github.com/vaishnavg121/Spenza/actions/runs/49106853900) on implementation commit `737dd614bd2f945fb03b34af8bb8d5bfd644de34`. |
 | Compiled API | PASS | Both local runtime configurations returned 200 for liveness and PostgreSQL readiness and 401 for a signed-out profile request. |
 | Standalone public browser smoke | PASS | 20 tests across Chrome, mobile Chrome emulation, Edge, Firefox and Playwright WebKit. Two WebKit navigations stalled on the dev server and passed on the standalone server. |
 | Responsive public browser checks | PASS | Navigation, keyboard installation help and overflow checks at 320, 360, 390, 412, 480, 768, 1024, 1366, 1440 and 1920 CSS pixels. Desktop and mobile screenshots captured locally. |
