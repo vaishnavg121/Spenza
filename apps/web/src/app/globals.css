@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is(.dark *, .oled *));
 
 @theme inline {
   --color-background: var(--background);
@@ -85,7 +85,7 @@
   --sidebar-ring: oklch(0.708 0 0);
 }
 
-.dark {
+.dark, .oled {
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -119,6 +119,13 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+.oled {
+  --background: #000;
+  --card: #080808;
+  --popover: #101010;
+  --sidebar: #080808;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -128,6 +135,11 @@
   }
   html {
     @apply scroll-smooth font-sans;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
   }
   button,
   a,

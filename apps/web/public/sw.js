@@ -1,10 +1,9 @@
 // Spenza Service Worker - PWA Foundation
 // SAFE Caching Only - No Financial Mutations or Private API Caching
 
-const CACHE_NAME = "spenza-pwa-v1";
+const CACHE_NAME = "spenza-pwa-v2";
 
 const PRECACHE_ASSETS = [
-  "/",
   "/offline",
   "/manifest.webmanifest",
   "/icons/icon-192x192.png",
@@ -17,10 +16,9 @@ const PRECACHE_ASSETS = [
 // Install: Pre-cache static shell assets and offline fallback page
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_ASSETS))
-      .then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_ASSETS.map((url) =>
+      new Request(url, { credentials: "omit", cache: "reload", redirect: "error" }),
+    )))
   );
 });
 
@@ -54,18 +52,6 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
 
-  // DEVELOPMENT SAFEGUARD: Never intercept or cache requests in dev / localhost
-  if (
-    self.location.hostname === "localhost" ||
-    self.location.hostname === "127.0.0.1" ||
-    url.hostname === "localhost" ||
-    url.hostname === "127.0.0.1" ||
-    url.pathname.startsWith("/_next/webpack-hmr") ||
-    url.pathname.includes("webpack")
-  ) {
-    return;
-  }
-
   // 1. NON-GET requests (mutations: POST, PUT, DELETE, PATCH): NEVER cache or intercept
   if (request.method !== "GET") {
     return;
@@ -78,59 +64,59 @@ self.addEventListener("fetch", (event) => {
 
   // 3. EXPLICIT EXCLUSIONS: API routes, Auth routes, Receipt URLs, Uploads
   if (
-    url.pathname.startsWith("/api/") ||
-    url.pathname.startsWith("/_next/data/") ||
-    url.pathname.includes("receipt") ||
-    url.pathname.includes("upload")
+    /^\/(?:api|v1|login|signup|join|_next\/data)(?:\/|$)/.test(url.pathname) ||
+    request.headers.has("Authorization")
   ) {
     return;
   }
 
   // 4. TOP-LEVEL PAGE NAVIGATIONS: Network-first, fallback to /offline page if disconnected
-  if (request.mode === "navigate" || request.headers.get("accept")?.includes("text/html")) {
+  if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          // If network response is valid, return it directly
-          return response;
-        })
-        .catch(async () => {
+      fetch(request).catch(async () => {
           // Network failed (offline): return cached offline fallback page
           const cache = await caches.open(CACHE_NAME);
           const offlinePage = await cache.match("/offline");
           return offlinePage || Response.error();
-        })
+      })
     );
     return;
   }
 
-  // 5. STATIC ASSETS (_next/static, public icons, static images/fonts): Cache-first with network fallback
-  if (
-    url.pathname.startsWith("/_next/static/") ||
-    url.pathname.startsWith("/icons/") ||
-    url.pathname.endsWith(".png") ||
-    url.pathname.endsWith(".svg") ||
-    url.pathname.endsWith(".ico")
-  ) {
+  const publicAsset = PRECACHE_ASSETS.includes(url.pathname) && url.pathname !== "/offline";
+  const compiledAsset = url.pathname.startsWith("/_next/static/") &&
+    ["script", "style", "font", "image"].includes(request.destination);
+
+  if (!url.search && (publicAsset || compiledAsset)) {
     event.respondWith(
-      caches.match(request).then((cachedResponse) => {
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cachedResponse = await cache.match(request);
         if (cachedResponse) {
           return cachedResponse;
         }
-        return fetch(request).then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200 && networkResponse.type === "basic") {
-            const responseToCache = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(request, responseToCache);
-            });
-          }
-          return networkResponse;
-        });
+        const response = await fetch(request, { credentials: "omit", redirect: "error" });
+        const type = response.headers.get("content-type") ?? "";
+        const cacheControl = response.headers.get("cache-control") ?? "";
+        const expectedType = /^(?:text\/(?:css|javascript)|application\/(?:javascript|manifest\+json)|image\/|font\/)/i.test(type);
+        if (response.ok && response.type === "basic" && expectedType && !/private|no-store/i.test(cacheControl)) {
+          await cache.put(request, response.clone()).catch(() => undefined);
+        }
+        return response;
       })
     );
     return;
   }
 });
+
+function notificationUrl(value) {
+  if (typeof value === "string" && /^\/dashboard(?:[/?#]|$)/.test(value)) {
+    const url = new URL(value, self.location.origin);
+    if (url.origin === self.location.origin && /^\/dashboard(?:\/|$)/.test(url.pathname)) {
+      return url;
+    }
+  }
+  return new URL("/dashboard", self.location.origin);
+}
 
 // 6. WEB PUSH EVENT LISTENER
 self.addEventListener("push", (event) => {
@@ -140,20 +126,16 @@ self.addEventListener("push", (event) => {
     const payload = event.data.json();
 
     // Strip sensitive details, provide safe fallback
-    const title = payload.title || "Spenza";
-    const body = payload.body || "You have a new update.";
-    // Only accept local same-origin paths, sanitize absolute URLs
-    let url = "/dashboard";
-    if (payload.url && payload.url.startsWith("/")) {
-      url = payload.url;
-    }
+    const title = typeof payload.title === "string" ? payload.title.slice(0, 80) : "Spenza";
+    const body = typeof payload.body === "string" ? payload.body.slice(0, 160) : "You have a new update.";
+    const url = notificationUrl(payload.url);
 
     event.waitUntil(
       self.registration.showNotification(title, {
         body,
         icon: "/icons/icon-192x192.png",
         badge: "/icons/icon.svg",
-        data: { url },
+        data: { url: url.pathname + url.search },
         tag: "spenza-notification", // Deduplicates rapid identical notifications
       })
     );
@@ -166,7 +148,7 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
 
-  const urlToOpen = new URL(event.notification.data?.url || "/dashboard", self.location.origin).href;
+  const urlToOpen = notificationUrl(event.notification.data?.url).href;
 
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {

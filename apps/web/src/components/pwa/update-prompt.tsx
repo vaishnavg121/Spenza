@@ -1,12 +1,15 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useIsMutating } from "@tanstack/react-query";
 import { RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function UpdatePrompt() {
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
   const [showUpdate, setShowUpdate] = useState(false);
+  const requestedRefresh = useRef(false);
+  const isSaving = useIsMutating() > 0;
 
   useEffect(() => {
     if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
@@ -38,7 +41,7 @@ export function UpdatePrompt() {
 
     let refreshing = false;
     const handleControllerChange = () => {
-      if (!refreshing) {
+      if (requestedRefresh.current && !refreshing) {
         refreshing = true;
         window.location.reload();
       }
@@ -53,6 +56,7 @@ export function UpdatePrompt() {
 
   const handleRefresh = () => {
     if (waitingWorker) {
+      requestedRefresh.current = true;
       waitingWorker.postMessage({ type: "SKIP_WAITING" });
     } else {
       window.location.reload();
@@ -85,9 +89,10 @@ export function UpdatePrompt() {
         <Button
           size="sm"
           onClick={handleRefresh}
+            disabled={isSaving}
           className="bg-emerald-600 hover:bg-emerald-700 text-white min-h-[36px] text-xs"
         >
-          Refresh Now
+            {isSaving ? "Saving changes…" : "Refresh now"}
         </Button>
       </div>
     </div>

@@ -4,7 +4,6 @@ import { useEffect } from "react";
 import { OfflineBanner } from "@/components/pwa/offline-banner";
 import { UpdatePrompt } from "@/components/pwa/update-prompt";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
-import { IosInstallGuide } from "@/components/pwa/ios-install-guide";
 
 export function PwaManager() {
   useEffect(() => {
@@ -12,10 +11,7 @@ export function PwaManager() {
       return;
     }
 
-    const isDev =
-      process.env.NODE_ENV === "development" ||
-      window.location.hostname === "localhost" ||
-      window.location.hostname === "127.0.0.1";
+    const isDev = process.env.NODE_ENV === "development";
 
     // In development mode, strictly unregister service workers and purge Spenza caches
     if (isDev) {
@@ -26,11 +22,7 @@ export function PwaManager() {
             registration.installing?.scriptURL ||
             registration.waiting?.scriptURL ||
             "";
-          if (
-            scriptURL.includes("sw.js") ||
-            registration.scope === window.location.origin + "/" ||
-            registration.scope.includes("localhost")
-          ) {
+          if (scriptURL === new URL("/sw.js", window.location.origin).href) {
             registration.unregister();
           }
         }
@@ -64,6 +56,8 @@ export function PwaManager() {
     } else {
       window.addEventListener("load", registerSw);
     }
+
+    return () => window.removeEventListener("load", registerSw);
   }, []);
 
   return (
@@ -71,7 +65,6 @@ export function PwaManager() {
       <OfflineBanner />
       <UpdatePrompt />
       <InstallPrompt />
-      <IosInstallGuide />
     </>
   );
 }

@@ -2,6 +2,7 @@
 
 import { UserProfile } from "@clerk/nextjs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTheme } from "next-themes";
 import { PROFILE_AVATARS, UpdateProfileSchema, type Profile, type UpdateProfileInput } from "@spenza/contracts/profile";
 import { useState, type FormEvent } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -79,6 +80,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
 
 export default function ProfilePage() {
   const profile = useQuery({ queryKey: ["profile"], queryFn: fetchProfileApi });
+  const { theme, setTheme } = useTheme();
 
   return (
     <div className="space-y-6">
@@ -92,6 +94,15 @@ export default function ProfilePage() {
           </div>
         ) : null}
         {profile.data ? <ProfileForm key={profile.data.id} profile={profile.data} /> : null}
+      </div>
+      <div className="grid max-w-xl gap-2">
+        <label htmlFor="appearance-theme" className="text-sm font-medium">Appearance</label>
+        <select id="appearance-theme" value={theme ?? "system"} onChange={(event) => setTheme(event.target.value)} className="min-h-11 rounded-lg border bg-card px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+          <option value="oled">OLED dark</option>
+        </select>
       </div>
       <section aria-label="Sign-in and security" className="min-w-0">
         <UserProfile routing="hash" />
