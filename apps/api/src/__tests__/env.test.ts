@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import { EnvSchema } from "../config/env.js";
+
+const productionConfig = {
+  NODE_ENV: "production",
+  RECEIPTS_BUCKET_NAME: "test-receipts-bucket",
+  CLERK_SECRET_KEY: "placeholder",
+  GROUP_INVITE_SECRET: "placeholder-for-production-validation",
+};
+
+describe("database environment configuration", () => {
+  it("defaults to loopback PostgreSQL for development", () => {
+    expect(EnvSchema.parse({}).DATABASE_URL).toBe("postgresql://localhost:5432/spenza");
+  });
+
+  it("requires an explicit PostgreSQL URL in production", () => {
+    for (const DATABASE_URL of [undefined, "", "https://example.test/spenza"]) {
+      const parsed = EnvSchema.safeParse({ ...productionConfig, DATABASE_URL });
+      expect(parsed.success).toBe(false);
+      expect(parsed.error?.issues.map((issue) => issue.path)).toContainEqual(["DATABASE_URL"]);
+    }
+  });
+
+  it("accepts an explicitly configured PostgreSQL URL", () => {
+    const DATABASE_URL = "postgresql://database.example.test/spenza";
+    expect(EnvSchema.parse({ ...productionConfig, DATABASE_URL }).DATABASE_URL).toBe(DATABASE_URL);
+  });
+});

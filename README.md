@@ -4,10 +4,10 @@ Spenza is being developed incrementally as a responsive, PWA-first expense-shari
 
 ## Prerequisites
 
-- Node.js 20 LTS (the same major version used by the production containers)
+- Node.js 24 LTS
 - pnpm 11.16.0 through Corepack
 
-The repository's `.nvmrc` selects Node.js 20 for version managers that support it. Node.js 24 is not a supported local-development runtime for this project.
+The repository's `.nvmrc` selects Node.js 24 for version managers that support it. The pinned pnpm version requires Node.js 22.13 or later. Corepack uses the exact version in `package.json`.
 
 ## Workspace layout
 

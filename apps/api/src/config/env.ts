@@ -14,7 +14,7 @@ export const EnvSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     PORT: z.coerce.number().default(4000),
-    DATABASE_URL: z.string().optional().default("postgresql://localhost:5432/spenza"),
+    DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/ }).optional(),
     ALLOWED_ORIGINS: z.string().default("http://localhost:3000"),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
     RECEIPTS_BUCKET_NAME: z.string().optional(),
@@ -27,6 +27,13 @@ export const EnvSchema = z
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === "production") {
+      if (!data.DATABASE_URL) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "DATABASE_URL is required in production",
+          path: ["DATABASE_URL"],
+        });
+      }
       if (!data.RECEIPTS_BUCKET_NAME) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -49,7 +56,11 @@ export const EnvSchema = z
         });
       }
     }
-  });
+  })
+  .transform((data) => ({
+    ...data,
+    DATABASE_URL: data.DATABASE_URL ?? "postgresql://localhost:5432/spenza",
+  }));
 
 export type Env = z.infer<typeof EnvSchema>;
 
@@ -63,6 +74,4 @@ export function parseEnv(): Env {
 }
 
 export const env = parseEnv();
-if (env.DATABASE_URL) {
-  process.env.DATABASE_URL = env.DATABASE_URL;
-}
+process.env.DATABASE_URL = env.DATABASE_URL;
