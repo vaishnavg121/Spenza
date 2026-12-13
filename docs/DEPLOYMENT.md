@@ -1,80 +1,42 @@
-# Deployment Architecture
+# Spenza deployment architecture
 
-## Friends-Only MVP Strategy
-This configuration is specifically optimized for a small, friends-only deployment operating under Google Cloud's $300 free trial credits. It deliberately favors minimal resource allocation and request-based billing over high availability or massive scale. 
+## Selected topology
 
-**Important:** The current $300 credits are temporary (typically 90 days). This deployment footprint is intentionally tiny to maximize credit duration. Before credits expire, reassess the Cloud SQL requirement, but no architectural rewrite is required today.
+Reuse the existing Vercel project for Next.js and Cloud Run for the Express API. This preserves the API runtime, existing PostgreSQL data, and private receipt storage. Authentication stays with Clerk. Notification processing uses a separately scheduled authenticated Cloud Run job once verified.
 
-## Google Cloud Infrastructure
-Spenza is deployed exclusively on Google Cloud Platform using serverless architecture.
+| Component | Discovered resource and status |
+| --- | --- |
+| Public web | Existing Vercel project `spenza`, root `apps/web`, Node `24.x`, at https://spenza-nu.vercel.app. The old landing page returned HTTP 200. |
+| API | Cloud Run `spenza-api` in `asia-south1` at https://spenza-api-qe6apliefq-el.a.run.app. The existing endpoint returned HTTP 500 on /health. |
+| PostgreSQL | Existing `spenza-db`, PostgreSQL 18, zonal `db-custom-1-3840` and 10 GB SSD. The instance is suspended. Backups and PITR are enabled in its settings. |
+| Receipts | Existing private-storage target `spenza-receipts-prod`. Signing, public-access prevention, and CORS remain to be verified. |
+| Secrets and scheduled jobs | Keep backend secrets in Secret Manager. Confirm the runtime identity and provision or reuse a migration and notification worker identity only after the project is available. |
 
-- **Web Frontend**: Deployed on Cloud Run (`spenza-web`).
-  - **Configuration**: 0 minimum instances, 2 maximum instances, 512Mi Memory, 1 CPU.
-  - **Billing**: Request-based billing (CPU allocated only during request processing). No dedicated load balancer.
-- **Express API**: Deployed on Cloud Run (`spenza-api`).
-  - **Configuration**: 0 minimum instances, 2 maximum instances, 512Mi Memory, 1 CPU.
-  - **Billing**: Request-based billing.
-- **Database**: Cloud SQL for PostgreSQL (`spenza-db`).
-  - **Cost Profile**: `db-f1-micro` (Shared core, 0.6 GB RAM). No High Availability (HA), no read replicas. Minimal starting storage (e.g., 10GB) with auto-growth enabled. Automated backups are strictly enabled. 
-  - **Connectivity**: Cloud Run instances connect to Cloud SQL using the built-in Cloud SQL Auth Proxy integration. Avoid public IP exposure where practical, or restrict authorized networks strictly. Do not provision VPC connectors or NAT gateways for this MVP to avoid fixed hourly costs.
-- **Artifact Registry**: Docker images are stored in a regional Artifact Registry repository (e.g., `us-central1-docker.pkg.dev/<PROJECT_ID>/spenza`). Do not use deprecated Container Registry (`gcr.io`).
-- **Receipt Storage**: Google Cloud Storage (`spenza-receipts-prod`). 
-  - **Cost Profile**: Single, private bucket. No replication (Regional). Standard storage class. Uniform bucket-level access.
-- **Secrets Management**: Google Secret Manager.
-- **Background Worker**: Cloud Run Job (`spenza-outbox-worker`) invoked sparingly (e.g., via Cloud Scheduler every 15-30 minutes) to process `OutboxEvent` tables and dispatch Web Push notifications. Do not run a continuous worker service.
+Google Cloud billing is disabled for `spenza-504615`, and Artifact Registry returns `BILLING_DISABLED`. No infrastructure has been upgraded or provisioned. The suspended database blocks an end-to-end release. Vercel's [Hobby plan](https://vercel.com/docs/plans/hobby) has no base charge for eligible personal use. The actual Vercel plan and Google Cloud invoice were not verified. Price the existing database's Mumbai compute, memory, storage, backups, and transfer against [Cloud SQL pricing](https://cloud.google.com/sql/pricing) before requesting approval to re-enable paid services.
 
-## Environment configuration
+## Vercel settings
 
-Secrets must be mounted to Cloud Run via Secret Manager integration. Never embed them in Docker images.
+Keep the existing project and its repository connection to `vaishnavg121/Spenza`. Use the `apps/web` root with access to the monorepo workspace and Node 24.x. The committed Vercel config invokes Corepack to select pnpm 11.16.0, performs a frozen install, generates the Prisma client for the remaining legacy friends actions, and builds the web app. Verify build logs for the runtime and package manager during the first preview. [Vercel package manager documentation](https://vercel.com/docs/package-managers).
 
-### Web Environment Variables
-- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`: Clerk Public Key (Public)
-- `NEXT_PUBLIC_API_URL`: URL of the deployed `spenza-api` (Public)
-- `NEXT_PUBLIC_VAPID_PUBLIC_KEY`: Web Push VAPID Public Key (Public)
-- `CLERK_SECRET_KEY`: Mounted via Secret Manager.
+- Use `main` as the intended production branch. Keep the revival branch separate until the acceptance gate is satisfied.
+- Configure the preview against an isolated backend, a development or staging Clerk instance, and a separate PostgreSQL database. The existing Vercel environment listing had no preview publishable key.
+- Set the matching `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and server-only `CLERK_SECRET_KEY` for each scope. Verify the supported authentication methods, domain configuration and callback URLs. Use `NEXT_PUBLIC_API_URL` for the matching HTTPS API. Add `NEXT_PUBLIC_VAPID_PUBLIC_KEY` when Web Push is configured.
+- The legacy friends actions still use server-side Prisma. Until that path moves into Express, Vercel needs a matching server-only `DATABASE_URL` for those actions. Keep browser bundles and service-worker caches free of database configuration.
+- Set backend production and preview origins explicitly. Use allowed origins on Cloud Run and the receipt bucket. Include the signed `x-goog-content-length-range` and `x-goog-if-generation-match` upload headers in the bucket's approved CORS policy.
 
-### API Environment Variables
-- `NODE_ENV`: `production`
-- `PORT`: 4000
-- `ALLOWED_ORIGINS`: `https://your-spenza-web-domain.com`
-- `RECEIPTS_BUCKET_NAME`: `spenza-receipts-prod`
-- `DATABASE_URL`: Mounted via Secret Manager.
-- `CLERK_SECRET_KEY`: Mounted via Secret Manager.
-- `GROUP_INVITE_SECRET`: Server-only secret containing at least 32 random bytes, mounted via Google Secret Manager. Never expose it through a `NEXT_PUBLIC_*` variable or commit a real value.
-- `VAPID_PRIVATE_KEY`: Mounted via Secret Manager.
+## Backend settings
 
-## Containerization
-Both apps use multi-stage Docker builds based on `node:20-alpine` with `pnpm` enabled.
-The `apps/web` Dockerfile utilizes Next.js Standalone output for a minimal production footprint. The `apps/api` Dockerfile uses a non-root `appuser` for security.
+Use the existing Cloud Run service with explicit `DATABASE_URL`, `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, `GROUP_INVITE_SECRET`, `ALLOWED_ORIGINS` and `RECEIPTS_BUCKET_NAME`. Configure `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` for push delivery. Separate the runtime, schema migration, storage signing, and notification worker permissions.
 
-## CI/CD Pipeline
-GitHub Actions manages the CI/CD pipeline.
-1. **CI**: Triggers on pull requests. Runs lint, typecheck, tests, Prisma validation, and builds to ensure repository integrity.
-2. **Deploy**: Triggers on SemVer tags (`v*.*.*`). Authenticates to GCP via Workload Identity Federation (WIF). Builds and pushes images to Artifact Registry, executes database migrations via Cloud Run Jobs, and promotes Cloud Run Revisions.
+The manually dispatched GitHub workflow can stage a verified, digest-pinned Cloud Run image from the existing registry without sending production traffic to it. Confirm Workload Identity Federation and GitHub secrets before using it. No SemVer tag triggers Cloud Run deployment. Web deployment uses Vercel. Schema changes use the separately approved [migration runbook](DATABASE_MIGRATION_RUNBOOK.md).
 
-## Storage Configuration
-The GCS Bucket `spenza-receipts-prod` must have CORS configured to accept `PUT` and `GET` requests from the web origin. Application Default Credentials (ADC) attached to the `spenza-api` service account provides authorization without passing explicit JSON keys.
+## Promotion and rollback
 
-## Deployment Order
+1. Confirm costs and authorization before re-enabling billing. Once the existing database is accessible, verify its backup freshness and restore it to an isolated environment to rehearse and reconcile the full schema history.
+2. Verify the existing service and storage configuration. Stage backend changes without production traffic. Verify process liveness and real database connectivity before connecting a preview.
+3. Deploy the Vercel preview. Review free and paid usage, Clerk settings, CORS, private uploads, push delivery, account isolation, and end-to-end browser results.
+4. Obtain approval for any production migration after reviewing current schema history, reconciliation, backup evidence, and rollback. Apply that migration via the dedicated migration identity.
+5. Record the old Vercel deployment and Cloud Run revision. Promote only an accepted compatible pair. Repeat production smoke tests using disposable accounts and designated groups.
+6. On rollback, restore the previous compatible Vercel deployment and Cloud Run traffic allocation. If the service-worker release caused the regression, publish the compatible worker under a new cache version. Preserve additive database changes during a code rollback and follow the migration runbook for recovery decisions.
 
-Execute deployment in this precise, controlled sequence:
-
-1. Verify project billing and free-trial credits are active.
-2. Create the Artifact Registry repository (`spenza`).
-3. Configure IAM and Service Accounts (least privilege for Cloud Run).
-4. Configure Secret Manager with all required secret strings.
-5. Verify the Cloud SQL instance configuration matches the cost profile.
-6. Create the private GCS receipts bucket.
-7. Let GitHub Actions build the containers (`v1.0.0` tag).
-8. Deploy the API to Cloud Run initially without user traffic.
-9. Rehearse database migrations on a disposable local/staging PostgreSQL instance.
-10. Review data reconciliation results from rehearsal.
-11. Apply controlled migrations to target Cloud SQL (via Cloud Run Job or Proxy) *only after explicit approval*.
-12. Deploy/update the API Cloud Run revision.
-13. Deploy the Web Cloud Run revision.
-14. Configure Clerk production redirect URLs.
-15. Configure Web Push/VAPID in the frontend/backend.
-16. Configure the notification Cloud Scheduler to invoke the Cloud Run Job.
-17. Run smoke/E2E tests against the live deployment.
-18. Test PWA installation on a mobile device.
-19. Invite friends.
+No preview or production promotion has been exercised for this revival.

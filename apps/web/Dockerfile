@@ -1,13 +1,16 @@
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 
 WORKDIR /app
 
-RUN corepack enable pnpm
+RUN apk add --no-cache openssl && corepack enable pnpm
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json ./apps/api/
 COPY apps/web/package.json ./apps/web/
+COPY apps/web/prisma ./apps/web/prisma
 COPY packages/contracts/package.json ./packages/contracts/
+COPY packages/eslint-config/package.json ./packages/eslint-config/
+COPY packages/tsconfig/package.json ./packages/tsconfig/
 
 RUN pnpm install --frozen-lockfile
 
@@ -18,14 +21,14 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm --filter @spenza/web prisma:generate
 RUN pnpm --filter @spenza/web build
 
-FROM node:20-alpine AS runner
+FROM node:24-alpine AS runner
 
 WORKDIR /app
 
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 
-RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+RUN apk add --no-cache openssl && addgroup -S appgroup && adduser -S appuser -G appgroup
 
 COPY --from=builder /app/apps/web/public ./apps/web/public
 

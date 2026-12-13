@@ -17,7 +17,7 @@
 
 ## R1 baseline recovery
 
-The configured checkout at `C:\Users\gvnag\Documents\Spenza` was clean and matched the verified GitHub commit. The work proceeded in a local copy under the writable Spenza workspace. Only development Clerk keys were reused. The prior API database URL was remote and the baseline used an isolated loopback PostgreSQL 18.4 cluster. The original checkout and its environment files were preserved.
+The configured checkout was clean and matched the verified GitHub commit. Work proceeded in a local copy under the writable Spenza workspace. It reused development Clerk keys and a disposable loopback PostgreSQL 18.4 cluster. The original checkout and its environment files were preserved.
 
 - Node is set to major 24 in repository tooling. The laptop ran `24.19.0`. pnpm remains pinned at `11.16.0`, which requires Node 22.13 or newer. [pnpm compatibility](https://pnpm.io/installation) and [Vercel Node runtime support](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions).
 - The Playwright suite uses a dedicated web port and can target an explicitly configured web URL. The Clerk route assertion follows Spenza's `/login` route.
@@ -37,7 +37,8 @@ The configured checkout at `C:\Users\gvnag\Documents\Spenza` was clean and match
 | `pnpm --filter @spenza/web test:e2e` | PASS | 4 tests of the public homepage and signed-out dashboard redirect in desktop Chrome and emulated mobile Chrome against Spenza on port 3001. |
 | Disposable PostgreSQL schema startup | PASS | Prisma applied the current schema to the loopback-only test database with `db push`. |
 | Empty PostgreSQL migration rehearsal | PASS | The original chain failed with P3018/42P01. Added a historical baseline and the missing additive receipt/notification SQL. All five migrations succeeded against an empty schema, and the new forward migration also succeeded against a schema already on the preceding revision. Prisma found no model-level schema drift in either schema. |
-| Real authentication and multi-user verification | PARTIAL | Five disposable Clerk development accounts established real browser sessions using Clerk sign-in tokens. Verified Clerk JWTs mapped to distinct PostgreSQL users. Guest invitation routing, mobile acceptance, mobile profile persistence, refresh and sign-out passed. The browser registration form did not progress past the provider challenge, and Google sign-in and recovery remain unverified. |
+| Normal registration, Google sign-in and recovery | NOT VERIFIED | The browser registration form did not progress past the provider challenge. Separate disposable Clerk test accounts used the provider’s supported sign-in tokens for authenticated application verification. |
+| Isolated authenticated acceptance | PASS | Seven disposable development users used real Clerk browser sessions and JWTs and had distinct PostgreSQL identities. Verified mobile invitation acceptance, profile and OLED preference persistence, browser currency search and multi-payer expense creation, offline-disabled submission, refresh and sign-out. API-backed tests checked ledger persistence, read models, receipt bytes using the local adapter, and exact seven-person allocations supplied from an independent restaurant bill calculation. |
 
 ## Milestone gates
 
@@ -45,11 +46,25 @@ The configured checkout at `C:\Users\gvnag\Documents\Spenza` was clean and match
 | --- | --- |
 | R1 restore and baseline | Verified locally, including fresh migration replay. Production-shaped data, recorded historical migrations, and restores remain to be reconciled. |
 | R2 authentication and account | Verified primary Clerk email is required for identity resolution. Account session transitions discard private query data. Mobile profile and avatar persistence passed in the authenticated browser. Normal signup, email verification, login, recovery, Google, and physical-device/PWA sessions are open. |
-| R3 feature and financial verification | Four split methods with two payers, exact independent allocations, idempotent replay, database persistence, unauthorized reads, concurrent edit, void, partial repayment and reversal passed via the local API using real browser JWTs. See the [feature matrix](FEATURE_VERIFICATION_MATRIX.md) for open checks. |
-| R4 UI and UX | NOT VERIFIED. Baseline smoke evidence covers the public homepage. |
-| R5 PWA, performance and accessibility | NOT VERIFIED. |
-| R6 Vercel and backend | BLOCKED for production. The existing backend, suspended database and existing receipt bucket are identified. |
-| R7 security and launch acceptance | NOT VERIFIED. Secondary review, preview, production smoke, and release gates remain open. |
+| R3 feature and financial verification | Four split methods with two payers, independent exact allocations, single-unit rounding, invalid allocation atomicity, idempotent replay, PostgreSQL persistence, cross-account denial, concurrent edit, void, partial repayment, reversal and seven-person zero sum passed. Shared currency rules reject group currencies unsupported by the ledger and keep a group’s currency fixed. Receipt replacement and removal, the full friends workflow, advanced expense editing and full failure injection remain open. |
+| R4 UI and UX | Refined the public site, added privacy and terms pages, corrected the signup link, added currency-aware search, built-in profile avatars, a multi-payer creation form and appearance selection. Public navigation and overflow passed from 320px to 1920px. Broader authenticated interaction and physical-device audits are open. |
+| R5 PWA, performance and accessibility | Production-mode Chrome verified service-worker registration, the manifest, cache exclusions, offline navigation and recovery. The worker waits for an explicit update request. Financial mutations reject offline and TanStack Query will not queue them on reconnect. Physical installation, push delivery, WCAG, and performance acceptance remain open. |
+| R6 Vercel and backend | BLOCKED. Existing Vercel and Google Cloud resources identified. Pinned Vercel build and manual, zero-traffic API staging configured in the repository. Docker, the staging workflow and hosted preview have not been exercised. |
+| R7 security and launch acceptance | A separate review found currency drift, offline replay, receipt signing and staging gaps. Source fixes and regression checks address these. Production dependency audit went from 7 critical and 32 high advisories to zero critical and zero high. Eight moderate and one low advisory remain. Web Push subscription ownership, staging, production smoke and exhaustive acceptance remain open. |
+
+## Current local evidence
+
+| Check | Result | Scope |
+| --- | --- | --- |
+| Frozen install, lint, typecheck, Prisma generation and validation, API and web builds | PASS | Node 24.19.0, pnpm 11.16.0, Next.js 16.4.5, Prisma 5.22.0 |
+| Automated regression suites | PASS | 234 API tests in 30 files and 56 web tests in 11 files |
+| Compiled API | PASS | Both local runtime configurations returned 200 for liveness and PostgreSQL readiness and 401 for a signed-out profile request. |
+| Standalone public browser smoke | PASS | 20 tests across Chrome, mobile Chrome emulation, Edge, Firefox and Playwright WebKit. Two WebKit navigations stalled on the dev server and passed on the standalone server. |
+| Responsive public browser checks | PASS | Navigation, keyboard installation help and overflow checks at 320, 360, 390, 412, 480, 768, 1024, 1366, 1440 and 1920 CSS pixels. Desktop and mobile screenshots captured locally. |
+| Tracked-history credential screening | PASS for the targeted patterns | Matched credential-shaped strings in vendored Prisma setup examples. No application Clerk secret, GitHub token, Google API key, private key or live database connection was identified by this limited scan. |
+| Production readiness | BLOCKED | The live API returns 500, billing is disabled, and Google Cloud refuses access to Artifact Registry until billing is restored. A connected preview, deployed receipt signing and notification delivery, and production-backed accounts and migrations still require verification. |
+
+The local fixture performs ticket-based Clerk sessions with newly created development users. It does not exercise ordinary email/password registration, Google OAuth, account recovery, or device restarts. Some local redirects logged a Clerk development-session refresh warning. These remain tracked in the authentication acceptance gate.
 
 ## Deployment and rollback gates
 

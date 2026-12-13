@@ -1,103 +1,53 @@
-name: Deploy to Cloud Run
+name: Stage Cloud Run API
 
 on:
-  push:
-    tags:
-      - 'v*.*.*' # Deploy on version tags
-
-env:
-  GCP_PROJECT_ID: spenza-prod
-  GCP_REGION: us-central1
-  ARTIFACT_REPO: us-central1-docker.pkg.dev/spenza-prod/spenza
-  API_SERVICE_NAME: spenza-api
-  WEB_SERVICE_NAME: spenza-web
+  workflow_dispatch:
+    inputs:
+      image:
+        description: Verified Spenza API image from the production Artifact Registry, pinned by digest
+        required: true
+        type: string
 
 jobs:
-  deploy:
+  stage:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
-    
+    env:
+      GCP_PROJECT: spenza-504615
+      GCP_REGION: asia-south1
+      API_SERVICE: spenza-api
+      API_IMAGE: ${{ inputs.image }}
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v3
-        with:
-          version: 11
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'pnpm'
 
-      - name: Authenticate to Google Cloud
-        id: auth
-        uses: google-github-actions/auth@v2
+      - name: Validate the image digest and registry
+        run: |
+          if [[ ! "$API_IMAGE" =~ ^asia-south1-docker\.pkg\.dev/spenza-504615/[^/]+/spenza-api@sha256:[a-f0-9]{64}$ ]]; then
+            echo "Select a digest-pinned spenza-api image from the production Artifact Registry."
+            exit 1
+          fi
+
+      - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
           service_account: ${{ secrets.GCP_SA_EMAIL }}
-          
-      - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@v2
 
-      - name: Configure Docker for Artifact Registry
-        run: gcloud auth configure-docker us-central1-docker.pkg.dev
+      - uses: google-github-actions/setup-gcloud@v2
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build and Push Docker Images
+      - name: Deploy an API revision without production traffic
         run: |
-          docker build -t ${{ env.ARTIFACT_REPO }}/${{ env.API_SERVICE_NAME }}:${{ github.sha }} -f apps/api/Dockerfile .
-          docker push ${{ env.ARTIFACT_REPO }}/${{ env.API_SERVICE_NAME }}:${{ github.sha }}
-          
-          docker build -t ${{ env.ARTIFACT_REPO }}/${{ env.WEB_SERVICE_NAME }}:${{ github.sha }} -f apps/web/Dockerfile .
-          docker push ${{ env.ARTIFACT_REPO }}/${{ env.WEB_SERVICE_NAME }}:${{ github.sha }}
-
-      - name: Database Migration
-        run: |
-          echo "Running Prisma Migrations safely via Cloud Run Job..."
-          # Deploy and execute a Cloud Run job dedicated to running `prisma migrate deploy`
-          # This should ONLY be executed after database backup in production
-          # gcloud run jobs execute spenza-db-migrate --wait
-
-      - name: Deploy API to Cloud Run
-        uses: google-github-actions/deploy-cloudrun@v2
-        with:
-          service: ${{ env.API_SERVICE_NAME }}
-          image: ${{ env.ARTIFACT_REPO }}/${{ env.API_SERVICE_NAME }}:${{ github.sha }}
-          region: ${{ env.GCP_REGION }}
-          flags: |
-            --allow-unauthenticated
-            --min-instances=0
-            --max-instances=2
-            --cpu=1
-            --memory=512Mi
-            --no-cpu-boost
-            --execution-environment=gen1
-          env_vars: |
-            NODE_ENV=production
-            PORT=4000
-          secrets: |
-            DATABASE_URL=DATABASE_URL:latest
-            CLERK_SECRET_KEY=CLERK_SECRET_KEY:latest
-            VAPID_PRIVATE_KEY=VAPID_PRIVATE_KEY:latest
-
-      - name: Deploy Web to Cloud Run
-        uses: google-github-actions/deploy-cloudrun@v2
-        with:
-          service: ${{ env.WEB_SERVICE_NAME }}
-          image: ${{ env.ARTIFACT_REPO }}/${{ env.WEB_SERVICE_NAME }}:${{ github.sha }}
-          region: ${{ env.GCP_REGION }}
-          flags: |
-            --allow-unauthenticated
-            --min-instances=0
-            --max-instances=2
-            --cpu=1
-            --memory=512Mi
-            --no-cpu-boost
-            --execution-environment=gen1
-          env_vars: |
-            NODE_ENV=production
-            PORT=3000
-          secrets: |
-            CLERK_SECRET_KEY=CLERK_SECRET_KEY:latest
+          revision_tag="stage-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gcloud run deploy "$API_SERVICE" \
+            --project "$GCP_PROJECT" \
+            --region "$GCP_REGION" \
+            --image "$API_IMAGE" \
+            --no-traffic \
+            --tag "$revision_tag" \
+            --quiet
+          gcloud run services describe "$API_SERVICE" \
+            --project "$GCP_PROJECT" \
+            --region "$GCP_REGION" \
+            --format='json(status.traffic)' | jq -er --arg tag "$revision_tag" '.status.traffic[] | select(.tag == $tag) | .url'

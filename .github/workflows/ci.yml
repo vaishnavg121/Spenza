@@ -2,13 +2,15 @@ name: CI
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, 'codex/spenza-production-revival' ]
   pull_request:
     branches: [ main, master ]
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://localhost:5432/spenza_ci
     steps:
       - uses: actions/checkout@v4
       
@@ -22,6 +24,11 @@ jobs:
           
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Generate and validate the Prisma client
+        run: |
+          pnpm --filter @spenza/web prisma:generate
+          pnpm prisma:validate
           
       - name: Run lint
         run: pnpm lint
@@ -33,4 +40,7 @@ jobs:
         run: pnpm test
         
       - name: Run build
+        env:
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_c3BlbnphLWNpLmNsZXJrLmFjY291bnRzLmRldiQ
+          NEXT_PUBLIC_API_URL: http://localhost:4000
         run: pnpm build

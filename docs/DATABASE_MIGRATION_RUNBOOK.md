@@ -30,7 +30,7 @@ The migration chain preserves existing rows and retains the historical financial
 
 Execute the migration using the dedicated Cloud Run Job:
 ```bash
-gcloud run jobs execute spenza-db-migrate --region=us-central1 --wait
+gcloud run jobs execute spenza-db-migrate --project=spenza-504615 --region=asia-south1 --wait
 ```
 *Note: The job should run `pnpm --filter @spenza/web exec prisma migrate deploy`.*
 
@@ -59,4 +59,4 @@ SELECT COUNT(*) FROM "Settlement" WHERE "amountMinor" IS NULL AND "status" = 'CO
 If the migration fails or data verification uncovers anomalies:
 1. Since the migrations are purely additive (adding columns/tables), the older Next.js web application will remain functional. 
 2. If schema corruption occurs, restore the Cloud SQL database to the exact timestamp of the manual backup taken in Step 1.
-3. Terminate deployment of the newer API / Web Cloud Run revisions.
+3. Restore traffic to the previous compatible API Cloud Run revision and Vercel frontend deployment.
