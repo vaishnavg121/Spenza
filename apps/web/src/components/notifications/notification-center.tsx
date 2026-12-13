@@ -12,7 +12,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   DropdownMenuSeparator,
-  DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
 import { formatDistanceToNow } from "date-fns";
 import { PushSubscribeButton } from "./push-subscribe-button";
@@ -46,7 +45,7 @@ export function NotificationCenter() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80">
         <div className="flex items-center justify-between px-2 py-1.5">
-          <DropdownMenuLabel>Notifications</DropdownMenuLabel>
+          <span className="px-1.5 py-1 text-xs font-medium text-muted-foreground">Notifications</span>
           {unreadCount > 0 && (
             <Button
               variant="ghost"
