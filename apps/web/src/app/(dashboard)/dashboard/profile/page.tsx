@@ -89,32 +89,32 @@ export default function ProfilePage() {
     <div className="space-y-6">
       <PageHeader title="Profile" description="Manage how you appear in Spenza and secure your account." />
       <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-      <div className="min-w-0">
-        {profile.isPending ? <Skeleton className="h-56 w-full" aria-label="Loading profile" /> : null}
-        {profile.isError ? (
-          <div className="space-y-3">
-            <p role="alert" className="text-sm text-destructive">{profile.error.message}</p>
-            <Button variant="outline" onClick={() => void profile.refetch()}>Try again</Button>
+        <div className="min-w-0">
+          {profile.isPending ? <Skeleton className="h-56 w-full" aria-label="Loading profile" /> : null}
+          {profile.isError ? (
+            <div className="space-y-3">
+              <p role="alert" className="text-sm text-destructive">{profile.error.message}</p>
+              <Button variant="outline" onClick={() => void profile.refetch()}>Try again</Button>
+            </div>
+          ) : null}
+          {profile.data ? <ProfileForm key={profile.data.id} profile={profile.data} /> : null}
+        </div>
+        <div className="grid gap-4">
+          <div className="workspace-panel grid gap-2.5">
+            <label htmlFor="appearance-theme" className="font-extrabold tracking-tight">Appearance</label>
+            <select id="appearance-theme" value={theme ?? "system"} onChange={(event) => setTheme(event.target.value)} className="min-h-11 rounded-lg border bg-card px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+              <option value="system">System</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+              <option value="oled">OLED dark</option>
+            </select>
           </div>
-        ) : null}
-        {profile.data ? <ProfileForm key={profile.data.id} profile={profile.data} /> : null}
-      </div>
-      <div className="grid gap-4">
-      <div className="workspace-panel grid gap-2.5">
-        <label htmlFor="appearance-theme" className="font-extrabold tracking-tight">Appearance</label>
-        <select id="appearance-theme" value={theme ?? "system"} onChange={(event) => setTheme(event.target.value)} className="min-h-11 rounded-lg border bg-card px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring">
-          <option value="system">System</option>
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
-          <option value="oled">OLED dark</option>
-        </select>
-      </div>
-      <section aria-labelledby="profile-security" className="workspace-panel">
-        <div className="workspace-panel-heading"><h2 id="profile-security" className="flex items-center gap-2"><ShieldCheck className="size-5 text-primary" aria-hidden="true" />Sign-in and security</h2></div>
-        <p className="mb-3 text-sm text-muted-foreground">Manage email, connected accounts, passwords, and active devices.</p>
-        <Button type="button" variant="outline" onClick={() => openUserProfile({ appearance: { variables: spenzaAuthAppearance.variables } })}>Manage account<ArrowUpRight className="size-4" aria-hidden="true" /></Button>
-      </section>
-      </div>
+          <section aria-labelledby="profile-security" className="workspace-panel">
+            <div className="workspace-panel-heading"><h2 id="profile-security" className="flex items-center gap-2"><ShieldCheck className="size-5 text-primary" aria-hidden="true" />Sign-in and security</h2></div>
+            <p className="mb-3 text-sm text-muted-foreground">Manage email, connected accounts, passwords, and active devices.</p>
+            <Button type="button" variant="outline" onClick={() => openUserProfile({ appearance: { variables: spenzaAuthAppearance.variables } })}>Manage account<ArrowUpRight className="size-4" aria-hidden="true" /></Button>
+          </section>
+        </div>
       </div>
     </div>
   );

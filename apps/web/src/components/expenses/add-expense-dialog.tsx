@@ -194,19 +194,6 @@ export function AddExpenseDialog({ groupId, members, currentUserId, currency = "
             <div className="grid gap-4 rounded-2xl border border-border bg-accent/55 p-3.5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-start sm:p-4">
                <FormField
                   control={form.control}
-                  name="title"
-                  render={({ field }) => (
-                     <FormItem className="order-2">
-                        <FormLabel>Description</FormLabel>
-                        <FormControl>
-                        <Input className="min-h-13 bg-card text-base" placeholder="Dinner, groceries, taxi" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                     </FormItem>
-                  )}
-               />
-               <FormField
-                  control={form.control}
                   name="amount"
                   render={({ field }) => (
                      <FormItem>
@@ -219,6 +206,19 @@ export function AddExpenseDialog({ groupId, members, currentUserId, currency = "
                             className="min-h-13 bg-card text-xl font-extrabold tabular-nums"
                             {...field}
                         />
+                        </FormControl>
+                        <FormMessage />
+                     </FormItem>
+                  )}
+               />
+               <FormField
+                  control={form.control}
+                  name="title"
+                  render={({ field }) => (
+                     <FormItem>
+                        <FormLabel>Description</FormLabel>
+                        <FormControl>
+                          <Input className="min-h-13 bg-card text-base" placeholder="Dinner, groceries, taxi" {...field} />
                         </FormControl>
                         <FormMessage />
                      </FormItem>
