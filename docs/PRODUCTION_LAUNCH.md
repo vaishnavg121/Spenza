@@ -61,7 +61,7 @@ The configured checkout was clean and matched the verified GitHub commit. Work p
 | Check | Result | Scope |
 | --- | --- | --- |
 | Frozen install, lint, typecheck, Prisma generation and validation, API and web builds | PASS | Node 24.19.0, pnpm 11.16.0, Next.js 16.4.5, Prisma 5.22.0 |
-| Automated regression suites | PASS | 261 API tests and 47 web tests. |
+| Automated regression suites | PASS | 263 API tests and 47 web tests. Two post-cutover API tests extend financial invariants across the supported integer range. |
 | GitHub CI | PASS | [Hosted build revision](https://github.com/vaishnavg121/Spenza/actions/runs/49117871319), [relay hardening revision](https://github.com/vaishnavg121/Spenza/actions/runs/49360401014) and [production web candidate revision](https://github.com/vaishnavg121/Spenza/actions/runs/49647605790). |
 | Vercel packaging | PASS | Hosted Express build and database readiness verified the packaged Linux Prisma engine. Deployment sources were archived from committed files and inspected for local environment files before upload. |
 | Compiled API | PASS | Both local runtime configurations returned 200 for liveness and PostgreSQL readiness and 401 for a signed-out profile request. |
@@ -99,7 +99,7 @@ The temporary browser automation credential was revoked after testing. The seven
 ## Security verification
 
 - The second independent review drove fixes to atomic group changes, invite authorization, settlement reads, archived reversals, cursor scoping and push subscription ownership. Existing signed receipt URLs remain bounded by their expiry if a storage cleanup request fails. Staging exercise covered receipt replacement and removal. A live provider-outage recovery drill remains open.
-- `pnpm --filter @spenza/api test:coverage:ledger` passed 261 tests and measured 50.34% line and 81.26% branch coverage across the selected modules. Expense service measured 90.93% lines and 81.75% branches, and the split engine measured 96.72% lines and 94.64% branches. Repository coverage is mostly supplied by the separately recorded PostgreSQL journeys.
+- `pnpm --filter @spenza/api test:coverage:ledger` passed 263 tests and measured 50.34% line and 81.87% branch coverage across the selected modules. Expense service measured 90.93% lines and 81.75% branches, and the split engine measured 96.72% lines and 96.49% branches. The new tests check weighted rounding and exact splits up to PostgreSQL's maximum supported integer, and replay suggested settlements and their reversals across 144 two-payer ledger cases. Repository coverage is mostly supplied by the separately recorded PostgreSQL journeys.
 - The production dependency audit fell from eight moderate and one low advisory to three moderate advisories after same-major parser and expansion updates. Remaining advisories concern the legacy Google storage UUID dependency and the lint tooling's minimatch dependency. The replacement uses Supabase storage. [UUID advisory](https://github.com/advisories/GHSA-w5hq-g745-h8pq), [minimatch advisory](https://github.com/advisories/GHSA-g3hv-75wg-m249), [second minimatch advisory](https://github.com/advisories/GHSA-c859-jr93-m5j4).
 
 ## Deployment and rollback gates

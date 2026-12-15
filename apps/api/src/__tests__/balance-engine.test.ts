@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BalanceInvariantError, deriveBalances, simplifyBalances, type LedgerExpense } from "../settlements/balance-engine.js";
+import { BalanceInvariantError, deriveBalances, simplifyBalances, type LedgerExpense, type LedgerSettlement } from "../settlements/balance-engine.js";
 
 const users = ["A", "B", "C"];
 
@@ -107,6 +107,32 @@ describe("balance engine", () => {
       { currency: "INR", payerId: "A", receiverId: "B", amountMinor: 20n, kind: "REVERSAL" },
     ]);
     expect(values(balances)).toEqual({ A: -50n, B: 50n });
+  });
+
+  it("reconciles suggested repayments and restores the original positions after reversal across a ledger grid", () => {
+    const members = ["A", "B", "C", "D"];
+    const contribution = 9_007_199_254_740_993n;
+    for (let payerCount = 1n; payerCount <= 12n; payerCount += 1n) {
+      for (let allocation = 1n; allocation <= 12n; allocation += 1n) {
+        const paidByA = contribution * payerCount;
+        const paidByB = contribution * (13n - payerCount);
+        const allocatedToC = contribution * allocation;
+        const allocatedToD = contribution * (13n - allocation);
+        const original = { A: paidByA, B: paidByB, C: -allocatedToC, D: -allocatedToD };
+        const bill = expense(paidByA + paidByB, [["A", paidByA], ["B", paidByB]], [["C", allocatedToC], ["D", allocatedToD]]);
+        const balances = deriveBalances("INR", members, [bill], []);
+        expect(values(balances)).toEqual(original);
+        const payments: LedgerSettlement[] = simplifyBalances(balances).map(({ senderId, receiverId, amountMinor }) => ({
+          currency: "INR", payerId: senderId, receiverId, amountMinor, kind: "PAYMENT",
+        }));
+        expect(payments.every(({ payerId, receiverId, amountMinor }) =>
+          (payerId === "C" || payerId === "D") && (receiverId === "A" || receiverId === "B") && amountMinor > 0n,
+        )).toBe(true);
+        expect(values(deriveBalances("INR", members, [bill], payments))).toEqual({ A: 0n, B: 0n, C: 0n, D: 0n });
+        const reversals = payments.map((payment): LedgerSettlement => ({ ...payment, kind: "REVERSAL" }));
+        expect(values(deriveBalances("INR", members, [bill], [...payments, ...reversals]))).toEqual(original);
+      }
+    }
   });
 
   it("rejects incompatible currencies", () => {

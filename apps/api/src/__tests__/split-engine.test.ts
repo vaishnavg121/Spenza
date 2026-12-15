@@ -46,6 +46,41 @@ describe("general invariants", () => {
       }
     }
   });
+
+  it("preserves exact allocations and rounds weighted allocations within one minor unit across the bigint range", () => {
+    const largestAmount = 9_223_372_036_854_775_807n;
+    const totals = [1n, 101n, 9_007_199_254_740_993n, largestAmount];
+    for (const total of totals) {
+      for (let count = 2; count <= 12; count += 1) {
+        const participants = ids(count);
+        const shares = participants.map((participant, index) => ({ ...participant, shares: BigInt(index * index + 1) }));
+        const basisPoints = participants.map((participant, index) => ({
+          ...participant,
+          percentageBps: index === 0 ? 10_000n - BigInt((count - 2) * 113) : index === 1 ? 0n : 113n,
+        }));
+        const weightedCases = [
+          { input: { type: "SHARES", participants: shares }, weights: shares.map((row) => row.shares) },
+          { input: { type: "PERCENTAGE", participants: basisPoints }, weights: basisPoints.map((row) => row.percentageBps) },
+        ] satisfies Array<{ input: SplitInput; weights: bigint[] }>;
+
+        for (const { input, weights } of weightedCases) {
+          const denominator = sum(weights);
+          const rows = calculateSplit(total, input);
+          expect(rows.map(({ userId }) => userId)).toEqual(participants.map(({ userId }) => userId));
+          expect(sum(rows.map(({ allocationMinor }) => allocationMinor))).toBe(total);
+          expect(calculateSplit(total, input)).toEqual(rows);
+          for (const { allocationMinor, order } of rows) {
+            const difference = allocationMinor * denominator - total * weights[order];
+            expect(difference > -denominator && difference < denominator).toBe(true);
+          }
+
+          const exact = rows.map(({ userId, allocationMinor }) => ({ userId, amountMinor: allocationMinor }));
+          expect(calculateSplit(total, { type: "EXACT", participants: exact })).toEqual(rows);
+          expect(() => calculateSplit(total + 1n, { type: "EXACT", participants: exact })).toThrowError(SplitValidationError);
+        }
+      }
+    }
+  });
 });
 
 describe("payer invariants", () => {
