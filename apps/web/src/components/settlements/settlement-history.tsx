@@ -42,7 +42,7 @@ export function SettlementHistory({ groupId, members, currentUserId, isArchived 
       queryClient.invalidateQueries({ queryKey: ["settlements", groupId] });
       queryClient.invalidateQueries({ queryKey: ["balances", groupId] });
       queryClient.invalidateQueries({ queryKey: ["group-details", groupId] });
-      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-data"] });
       queryClient.invalidateQueries({ queryKey: ["activity"] });
       setReversingId(null);
     },

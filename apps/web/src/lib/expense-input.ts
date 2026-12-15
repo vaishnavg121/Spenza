@@ -85,6 +85,22 @@ export function calculatePercentageTotalBps(splits: ExpenseDraftSplit[]): number
   return total;
 }
 
+export function previewExpenseSplit(totalMinor: string, split: ExpenseSplitInput) {
+  if (split.type === "EXACT") return split.participants.map(({ userId, amountMinor }) => ({ userId, amountMinor }));
+  const total = BigInt(totalMinor);
+  const weighted = split.type === "PERCENTAGE"
+    ? split.participants.map(({ userId, percentageBps }) => ({ userId, weight: BigInt(percentageBps) }))
+    : split.type === "SHARES"
+      ? split.participants.map(({ userId, shares }) => ({ userId, weight: BigInt(shares) }))
+      : split.participants.map(({ userId }) => ({ userId, weight: BigInt(1) }));
+  const denominator = weighted.reduce((sum, { weight }) => sum + weight, BigInt(0));
+  const rows = weighted.map(({ userId, weight }, index) => ({ userId, index, amount: total * weight / denominator, remainder: total * weight % denominator }));
+  const remainder = total - rows.reduce((sum, row) => sum + row.amount, BigInt(0));
+  const ranked = [...rows].sort((left, right) => left.remainder === right.remainder ? left.index - right.index : left.remainder > right.remainder ? -1 : 1);
+  for (const row of ranked.slice(0, Number(remainder))) row.amount += BigInt(1);
+  return rows.map(({ userId, amount }) => ({ userId, amountMinor: amount.toString() }));
+}
+
 export function buildExpenseInput(
   draft: ExpenseDraft,
   currency: string,

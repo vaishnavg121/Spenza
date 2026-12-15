@@ -61,7 +61,7 @@ export function SettleUpDialog({
         queryClient.invalidateQueries({ queryKey: ["balances", groupId] }),
         queryClient.invalidateQueries({ queryKey: ["group-details", groupId] }),
         queryClient.invalidateQueries({ queryKey: ["settlements", groupId] }),
-        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard-data"] }),
         queryClient.invalidateQueries({ queryKey: ["activity"] }),
       ]);
       setOpen(false);
@@ -91,16 +91,16 @@ export function SettleUpDialog({
           Settle Up
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[460px]">
+      <DialogContent className="max-h-dvh overflow-y-auto border border-border max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none sm:max-w-[480px]">
         <DialogHeader>
           <DialogTitle>Settle Up</DialogTitle>
           <DialogDescription>
-            Record a full or partial payment. The API will verify it against the current outstanding balance.
+            Record a repayment after it happens. Spenza only records the payment.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-5 py-4">
-          <div className="text-center">
-            <p className="text-lg font-semibold">{debtorName} pays {creditorName}</p>
+          <div className="rounded-2xl border bg-accent/55 p-4 text-center">
+            <p className="text-lg font-extrabold tracking-tight">{debtorName} pays {creditorName}</p>
             <p className="mt-1 text-sm text-muted-foreground">
               Outstanding: {formatMinorUnitCurrency(suggestion.amountMinor, currency)}
             </p>

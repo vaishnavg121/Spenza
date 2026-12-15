@@ -53,7 +53,7 @@ export default function FriendsPage() {
     <div className="space-y-6 sm:space-y-8">
       <PageHeader
         title="Friends"
-        description="Manage your network to easily add people to groups."
+        description="The people you share expenses with and your pending requests."
         action={<AddFriendDialog />}
       />
 
@@ -100,20 +100,18 @@ export default function FriendsPage() {
               action={<AddFriendDialog />}
             />
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="workspace-panel">
               {friends?.map((friend) => (
-                <Card key={friend.id} className="shadow-sm">
-                  <CardContent className="flex items-center gap-3 p-5 sm:gap-4 sm:p-6">
-                    <Avatar className="h-12 w-12">
+                <div key={friend.id} className="workspace-row border-b last:border-0 sm:gap-4">
+                    <Avatar className="size-11 shrink-0">
                       <AvatarImage src={friend.image || ""} />
-                      <AvatarFallback>{friend.name.substring(0, 2).toUpperCase()}</AvatarFallback>
+                      <AvatarFallback className="bg-accent font-extrabold text-accent-foreground">{friend.name.substring(0, 2).toUpperCase()}</AvatarFallback>
                     </Avatar>
-                    <div className="flex-1 overflow-hidden">
-                      <h4 className="font-semibold truncate">{friend.name}</h4>
-                      <p className="text-sm text-muted-foreground truncate">{friend.email}</p>
+                    <div className="workspace-row-text">
+                      <strong>{friend.name}</strong>
+                      <span>{friend.email}</span>
                     </div>
-                  </CardContent>
-                </Card>
+                </div>
               ))}
             </div>
           )}

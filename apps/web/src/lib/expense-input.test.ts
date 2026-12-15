@@ -2,10 +2,27 @@ import { describe, expect, it } from "vitest";
 import {
   buildExpenseInput,
   createInitialExpenseSplits,
+  previewExpenseSplit,
   type ExpenseDraft,
 } from "./expense-input";
 
 const memberIds = ["user_a", "user_b"] as const;
+
+it("previews exact minor units and follows the API remainder order", () => {
+  const equal = buildExpenseInput(draft({ amount: "1.01" }), "USD", memberIds);
+  expect(previewExpenseSplit(equal.totalMinor, equal.split)).toEqual([
+    { userId: "user_a", amountMinor: "51" }, { userId: "user_b", amountMinor: "50" },
+  ]);
+  expect(previewExpenseSplit("9007199254740993", { type: "PERCENTAGE", participants: [
+    { userId: "user_a", percentageBps: 5000 }, { userId: "user_b", percentageBps: 5000 },
+  ] }).map(({ amountMinor }) => amountMinor)).toEqual(["4503599627370497", "4503599627370496"]);
+  expect(previewExpenseSplit("100", { type: "SHARES", participants: [
+    { userId: "user_a", shares: 1 }, { userId: "user_b", shares: 2 },
+  ] }).map(({ amountMinor }) => amountMinor)).toEqual(["33", "67"]);
+  expect(previewExpenseSplit("100", { type: "EXACT", participants: [
+    { userId: "user_a", amountMinor: "30" }, { userId: "user_b", amountMinor: "70" },
+  ] }).map(({ amountMinor }) => amountMinor)).toEqual(["30", "70"]);
+});
 
 function draft(overrides: Partial<ExpenseDraft> = {}): ExpenseDraft {
   return {

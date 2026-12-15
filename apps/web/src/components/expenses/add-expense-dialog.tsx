@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useForm, useFieldArray, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -35,15 +35,17 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Receipt } from "lucide-react";
+import { Plus } from "lucide-react";
 import { createExpenseApi } from "@/lib/api-expenses";
 import {
   buildExpenseInput,
   calculateExactTotalMinor,
   calculatePercentageTotalBps,
   createInitialExpenseSplits,
+  formatBasisPoints,
+  previewExpenseSplit,
 } from "@/lib/expense-input";
-import { formatMinorUnitToAmount, parseAmountToMinorUnit } from "@/lib/money";
+import { formatMinorUnitCurrency, formatMinorUnitToAmount, parseAmountToMinorUnit } from "@/lib/money";
 import { useOffline } from "@/components/pwa/offline-banner";
 
 type Member = {
@@ -57,17 +59,13 @@ interface AddExpenseDialogProps {
   members: Member[];
   currentUserId: string;
   currency?: string;
+  defaultOpen?: boolean;
+  onClose?: () => void;
 }
 
-function formatBasisPoints(basisPoints: number): string {
-  const whole = Math.floor(basisPoints / 100);
-  const fraction = (basisPoints % 100).toString().padStart(2, "0");
-  return `${whole}.${fraction}`;
-}
-
-export function AddExpenseDialog({ groupId, members, currentUserId, currency = "USD" }: AddExpenseDialogProps) {
+export function AddExpenseDialog({ groupId, members, currentUserId, currency = "USD", defaultOpen = false, onClose }: AddExpenseDialogProps) {
   const isOffline = useOffline();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [multiplePayers, setMultiplePayers] = useState(false);
   const [payerAmounts, setPayerAmounts] = useState<Record<string, string>>({});
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
@@ -96,21 +94,30 @@ export function AddExpenseDialog({ groupId, members, currentUserId, currency = "
 
   const { setValue } = form;
   const splitType = useWatch({ control: form.control, name: "splitType" });
+  const payerId = useWatch({ control: form.control, name: "payerId" });
   const amount = useWatch({ control: form.control, name: "amount" }) ?? "";
   const splits = useWatch({ control: form.control, name: "splits" }) ?? [];
 
-  // Reset split values when changing split type
-  useEffect(() => {
-    setValue("splits", createInitialExpenseSplits(members.map((member) => member.id), splitType));
-  }, [members, setValue, splitType]);
+  const memberIds = members.map(({ id }) => id);
+  const payers = multiplePayers ? members.flatMap(({ id }) => {
+    const value = payerAmounts[id]?.trim();
+    return value ? [{ userId: id, value }] : [];
+  }) : undefined;
+
+  function preview() {
+    if (!amount.trim()) return null;
+    try {
+      const input = buildExpenseInput({ title: "", amount, payerId, payers, splitType, splits }, currency, memberIds);
+      return { rows: previewExpenseSplit(input.totalMinor, input.split) };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : "Check the expense and split amounts." };
+    }
+  }
+  const allocationPreview = preview();
 
   const mutation = useMutation({
     mutationFn: async (values: z.output<typeof createExpenseApiFormSchema>) => {
-      const payers = multiplePayers ? members.flatMap(({ id }) => {
-        const value = payerAmounts[id]?.trim();
-        return value ? [{ userId: id, value }] : [];
-      }) : undefined;
-      const payload = buildExpenseInput({ ...values, payers }, currency, members.map((member) => member.id));
+      const payload = buildExpenseInput({ ...values, payers }, currency, memberIds);
 
       return createExpenseApi(values.groupId, payload, idempotencyKey);
     },
@@ -118,7 +125,12 @@ export function AddExpenseDialog({ groupId, members, currentUserId, currency = "
       toast.success("Expense added successfully");
       queryClient.invalidateQueries({ queryKey: ["group-details", groupId] });
       queryClient.invalidateQueries({ queryKey: ["expenses", groupId] });
+      queryClient.invalidateQueries({ queryKey: ["balances", groupId] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-data"] });
+      queryClient.invalidateQueries({ queryKey: ["activity"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics"] });
       setOpen(false);
+      onClose?.();
       form.reset({
           groupId,
           title: "",
@@ -144,6 +156,7 @@ export function AddExpenseDialog({ groupId, members, currentUserId, currency = "
   const percentageTotalBps = calculatePercentageTotalBps(splits);
 
   function handleOpenChange(nextOpen: boolean) {
+    if (!nextOpen) onClose?.();
     if (nextOpen) {
       setMultiplePayers(false);
       setPayerAmounts({});
@@ -164,29 +177,29 @@ export function AddExpenseDialog({ groupId, members, currentUserId, currency = "
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button className="w-full sm:w-auto">
-          <Receipt className="mr-2 h-4 w-4" />
+          <Plus className="size-4" aria-hidden="true" />
           Add Expense
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto sm:max-w-[560px]">
+      <DialogContent className="max-h-dvh overflow-y-auto border border-border pb-[max(1.25rem,env(safe-area-inset-bottom))] max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none sm:max-h-[calc(100dvh-2rem)] sm:max-w-[640px]">
         <DialogHeader>
           <DialogTitle>Add an Expense</DialogTitle>
           <DialogDescription>
-            Enter expense details and choose how to split it.
+            Enter the total, who paid, and how to share it.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             
-            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_9rem]">
+            <div className="grid gap-4 rounded-2xl border border-border bg-accent/55 p-3.5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-start sm:p-4">
                <FormField
                   control={form.control}
                   name="title"
                   render={({ field }) => (
-                     <FormItem>
+                     <FormItem className="order-2">
                         <FormLabel>Description</FormLabel>
                         <FormControl>
-                        <Input placeholder="Dinner, Taxi, etc." {...field} />
+                        <Input className="min-h-13 bg-card text-base" placeholder="Dinner, groceries, taxi" {...field} />
                         </FormControl>
                         <FormMessage />
                      </FormItem>
@@ -197,12 +210,13 @@ export function AddExpenseDialog({ groupId, members, currentUserId, currency = "
                   name="amount"
                   render={({ field }) => (
                      <FormItem>
-                        <FormLabel>Amount</FormLabel>
+                        <FormLabel>Amount <span className="font-normal text-muted-foreground">({currency})</span></FormLabel>
                         <FormControl>
                         <Input
                             type="text"
                             inputMode="decimal"
                             placeholder="0.00"
+                            className="min-h-13 bg-card text-xl font-extrabold tabular-nums"
                             {...field}
                         />
                         </FormControl>
@@ -271,7 +285,14 @@ export function AddExpenseDialog({ groupId, members, currentUserId, currency = "
                render={({ field }) => (
                   <FormItem>
                      <FormLabel>Split Type</FormLabel>
-                     <Tabs value={field.value} onValueChange={field.onChange} className="w-full">
+                     <Tabs value={field.value} onValueChange={(value) => {
+                       const method = (["EQUAL", "EXACT", "PERCENTAGE", "SHARES"] as const).find((option) => option === value);
+                       if (!method || method === field.value) return;
+                       const selected = createInitialExpenseSplits(splits.filter(({ isSelected }) => isSelected).map(({ userId }) => userId), method);
+                       const byId = new Map(selected.map((member) => [member.userId, member]));
+                       setValue("splits", createInitialExpenseSplits(memberIds, method).map((member) => byId.get(member.userId) ?? { ...member, isSelected: false }));
+                       field.onChange(method);
+                     }} className="w-full">
                         <TabsList className="grid w-full grid-cols-4">
                            <TabsTrigger className="px-1 text-xs sm:px-2 sm:text-sm" value="EQUAL">Equal</TabsTrigger>
                            <TabsTrigger className="px-1 text-xs sm:px-2 sm:text-sm" value="EXACT">Exact</TabsTrigger>
@@ -284,7 +305,7 @@ export function AddExpenseDialog({ groupId, members, currentUserId, currency = "
             />
 
             <div className="space-y-4 rounded-xl border bg-muted/20 p-4 sm:p-5">
-               <h4 className="text-sm font-medium">Split Details</h4>
+               <h4 className="text-sm font-extrabold">Participants</h4>
                {fields.map((field, index) => {
                   const member = getMemberDetails(field.userId);
                   if (!member) return null;
@@ -411,6 +432,11 @@ export function AddExpenseDialog({ groupId, members, currentUserId, currency = "
                   </div>
                )}
             </div>
+
+            {allocationPreview ? <section className="rounded-xl border border-border bg-card p-3.5" aria-label="Allocation preview" aria-live="polite">
+              <h4 className="mb-2 text-sm font-extrabold">Allocation preview</h4>
+              {allocationPreview.error ? <p className="text-sm text-destructive">{allocationPreview.error}</p> : <ul className="space-y-1.5 text-sm">{allocationPreview.rows?.map(({ userId, amountMinor }) => <li key={userId} className="flex justify-between gap-3"><span className="break-all">{getMemberDetails(userId)?.name}</span><strong className="text-right tabular-nums">{formatMinorUnitCurrency(amountMinor, currency)}</strong></li>)}</ul>}
+            </section> : null}
 
             <DialogFooter>
               <Button type="submit" className="w-full sm:w-auto" disabled={mutation.isPending || isOffline}>

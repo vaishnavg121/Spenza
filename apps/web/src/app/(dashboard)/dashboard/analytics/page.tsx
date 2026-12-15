@@ -1,7 +1,9 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { fetchAnalyticsApi } from "@/lib/api-analytics";
+import { fetchGroups } from "@/lib/api-groups";
 import { formatMinorUnitCurrency } from "@/lib/money";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -9,17 +11,38 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { BarChart, Bar, ResponsiveContainer, XAxis, YAxis, Tooltip, Legend } from "recharts";
 import { BarChart3, Wallet, CreditCard, PieChart } from "lucide-react";
+import { Input } from "@/components/ui/input";
 
 export default function AnalyticsPage() {
+  const [groupId, setGroupId] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const invalidRange = Boolean(dateFrom && dateTo && dateFrom > dateTo);
+  const { data: groups } = useQuery({ queryKey: ["groups", false], queryFn: () => fetchGroups() });
+  const requiresGroup = !groupId && new Set(groups?.map(({ currency }) => currency)).size > 1;
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["analytics"],
-    queryFn: () => fetchAnalyticsApi(),
+    queryKey: ["analytics", groupId, dateFrom, dateTo],
+    queryFn: () => fetchAnalyticsApi({
+      ...(groupId ? { groupId } : {}),
+      ...(dateFrom ? { dateFrom: new Date(`${dateFrom}T00:00:00`).toISOString() } : {}),
+      ...(dateTo ? { dateTo: new Date(`${dateTo}T23:59:59.999`).toISOString() } : {}),
+    }),
+    enabled: !invalidRange && !requiresGroup && (groups !== undefined || Boolean(groupId)),
   });
+  const header = <><PageHeader title="Analytics" description="Your share of spending by group, category, and month." /><div className="workspace-panel grid gap-3 sm:grid-cols-3" aria-label="Filter spending">
+    <label className="grid min-w-0 gap-1.5 text-sm font-bold">Group<select className="min-h-11 rounded-lg border border-input bg-card px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring" value={groupId} onChange={(event) => setGroupId(event.target.value)}><option value="">{requiresGroup ? "Choose a group" : "All groups"}</option>{groups?.map((group) => <option key={group.id} value={group.id}>{group.name} ({group.currency})</option>)}</select></label>
+    <label className="grid min-w-0 gap-1.5 text-sm font-bold">From<Input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} /></label>
+    <label className="grid min-w-0 gap-1.5 text-sm font-bold">To<Input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} /></label>
+    {invalidRange ? <p className="text-sm text-destructive sm:col-span-3" role="alert">The start date must be on or before the end date.</p> : null}
+  </div></>;
+
+  if (invalidRange) return <div className="space-y-6">{header}</div>;
+  if (requiresGroup) return <div className="space-y-6">{header}<EmptyState icon={BarChart3} title="Choose a group" description="Your groups use different currencies. Select a group to see its spending in its own currency." /></div>;
 
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Analytics" description="Spending insights and category distribution." />
+        {header}
         <div className="grid gap-4 sm:grid-cols-3">
           {[1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-32 rounded-xl" />
@@ -32,7 +55,7 @@ export default function AnalyticsPage() {
 
   if (isError || !data) {
     return (
-      <EmptyState
+      <div className="space-y-6">{header}<EmptyState
         icon={BarChart3}
         title="Analytics unavailable"
         description="Could not load your spending insights right now."
@@ -45,11 +68,12 @@ export default function AnalyticsPage() {
             Try again
           </button>
         }
-      />
+      /></div>
     );
   }
 
   const monthlyChartData = data.monthlyTrends.map((trend) => ({
+    ...trend,
     month: trend.month,
     Personal: Number(trend.personalSpendingMinor) / 100,
     GroupTotal: Number(trend.groupTotalMinor) / 100,
@@ -57,15 +81,12 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <PageHeader
-        title="Analytics"
-        description="Personal spending, category breakdown, and group financial trends."
-      />
+      {header}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card className="shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Personal Spending</CardTitle>
+            <CardTitle className="text-sm font-extrabold">Personal spending · {data.currency}</CardTitle>
             <Wallet className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
@@ -106,7 +127,7 @@ export default function AnalyticsPage() {
       <Card className="shadow-sm">
         <CardHeader>
           <CardTitle>Monthly Spending Trend</CardTitle>
-          <CardDescription>Comparison of your personal share versus group expense volume over the last 6 months.</CardDescription>
+            <CardDescription>Your share and total group spending in {data.currency}.</CardDescription>
         </CardHeader>
         <CardContent className="px-3 sm:px-5">
           <div className="mt-4 h-64 w-full min-w-0 sm:h-[300px]">
@@ -123,10 +144,10 @@ export default function AnalyticsPage() {
                     data.currency,
                   )}
                 />
-                <Tooltip cursor={{ fill: "rgba(0,0,0,0.1)" }} contentStyle={{ borderRadius: "8px", border: "none" }} />
+                <Tooltip cursor={{ fill: "var(--muted)" }} contentStyle={{ borderRadius: "10px", border: "1px solid var(--border)", background: "var(--card)", color: "var(--foreground)" }} formatter={(_value, _name, item) => formatMinorUnitCurrency(item.dataKey === "Personal" ? item.payload.personalSpendingMinor : item.payload.groupTotalMinor, data.currency)} />
                 <Legend />
-                <Bar dataKey="Personal" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="GroupTotal" fill="#94a3b8" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Personal" name="Your share" fill="var(--chart-1)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <Bar dataKey="GroupTotal" name="Group total" fill="var(--chart-2)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>

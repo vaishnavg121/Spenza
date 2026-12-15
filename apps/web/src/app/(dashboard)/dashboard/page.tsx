@@ -1,249 +1,110 @@
 "use client";
 
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { fetchDashboardApi } from "@/lib/api-dashboard";
-import { formatMinorUnitCurrency } from "@/lib/money";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader } from "@/components/layout/page-header";
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, HandCoins, Plus, Receipt, WalletCards } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
-import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts";
-import { Users, Receipt, HandCoins, UserPlus } from "lucide-react";
-import type { ActivityItem } from "@spenza/contracts";
+import { fetchDashboardApi } from "@/lib/api-dashboard";
+import { fetchGroups } from "@/lib/api-groups";
+import { formatMinorUnitCurrency } from "@/lib/money";
+import { PageHeader } from "@/components/layout/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import type { ActivityItem, DashboardCurrencySummary } from "@spenza/contracts";
 
-const ZERO_BIGINT = BigInt(0);
+const ZERO = BigInt(0);
+
+function BalanceOverview({ summary }: { summary: DashboardCurrencySummary }) {
+  const { currency, netBalanceMinor, totalOwedMinor, totalOwingMinor } = summary;
+  const net = BigInt(netBalanceMinor);
+  const sign = net < ZERO ? "−" : net > ZERO ? "+" : "";
+  return (
+    <article className="balance-overview" aria-label={`${currency} balances`}>
+      <div className="balance-position">
+        <div className="flex items-center justify-between gap-2"><h2>Net outstanding balance</h2><span className="balance-currency">{currency}</span></div>
+        <strong>{sign}{formatMinorUnitCurrency(String(net < ZERO ? -net : net), currency)}</strong>
+        <p>{net === ZERO ? "You’re balanced" : net > ZERO ? "Net amount coming in" : "Net amount to repay"}</p>
+      </div>
+      <div className="balance-movements">
+        <div><span><ArrowDownLeft className="size-4" aria-hidden="true" />Others owe you</span><strong>{formatMinorUnitCurrency(totalOwedMinor, currency)}</strong></div>
+        <div><span><ArrowUpRight className="size-4" aria-hidden="true" />You owe others</span><strong>{formatMinorUnitCurrency(totalOwingMinor, currency)}</strong></div>
+      </div>
+    </article>
+  );
+}
+
+function SpendingChart({ summary }: { summary: DashboardCurrencySummary }) {
+  const peak = summary.spendingChart.reduce((maximum, month) => {
+    const value = BigInt(month.spendingMinor);
+    return value > maximum ? value : maximum;
+  }, ZERO);
+  return (
+    <section className="workspace-panel">
+      <div className="workspace-panel-heading"><h2>Spending over time</h2><span>{summary.currency}</span></div>
+      <ol className="spending-bars" aria-label={`Six months of spending in ${summary.currency}`}>
+        {summary.spendingChart.map(({ month, spendingMinor }) => {
+          const value = BigInt(spendingMinor);
+          const height = peak && value ? Math.max(3, Number(value * BigInt(100) / peak)) : 0;
+          const amount = formatMinorUnitCurrency(spendingMinor, summary.currency);
+          return <li key={month} aria-label={`${month}, ${amount}`} title={`${month} · ${amount}`}><span className="spending-bar-track"><i style={{ height: `${height}%` }} /></span><span>{month}</span></li>;
+        })}
+      </ol>
+    </section>
+  );
+}
+
+const actions: Record<string, string> = {
+  EXPENSE_ADDED: "Added an expense", EXPENSE_UPDATED: "Updated an expense", EXPENSE_DELETED: "Voided an expense",
+  SETTLEMENT_MADE: "Recorded a payment", SETTLEMENT_REVERSED: "Reversed a payment", GROUP_CREATED: "Created a group", USER_JOINED: "Joined a group",
+};
+
+function activityTitle(activity: ActivityItem) {
+  const action = actions[activity.action] ?? "Updated the group";
+  const title = activity.details?.title;
+  return typeof title === "string" ? `${action} · ${title}` : action;
+}
 
 export default function DashboardPage() {
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["dashboard-data"],
-    queryFn: () => fetchDashboardApi(),
-  });
+  const { data, isLoading, isError, refetch } = useQuery({ queryKey: ["dashboard-data"], queryFn: fetchDashboardApi });
+  const { data: groups } = useQuery({ queryKey: ["groups", false], queryFn: () => fetchGroups() });
 
-  if (isLoading) {
-    return (
-      <div className="space-y-6" aria-label="Loading dashboard" aria-busy="true">
-        <div className="space-y-2">
-          <Skeleton className="h-8 w-40" />
-          <Skeleton className="h-5 w-full max-w-md" />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {[1, 2, 3].map((i) => <Skeleton key={i} className="h-32 rounded-xl" />)}
-        </div>
-        <div className="grid gap-4 xl:grid-cols-2">
-          <Skeleton className="h-[300px] rounded-xl" />
-          <Skeleton className="h-[300px] rounded-xl" />
-        </div>
-      </div>
-    );
-  }
-
-  if (isError || !data) {
-    return (
-      <EmptyState
-        icon={Receipt}
-        title="Dashboard unavailable"
-        description="We couldn&apos;t load your dashboard right now. Please try again."
-        action={
-          <button
-            type="button"
-            onClick={() => refetch()}
-            className="min-h-11 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground outline-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-          >
-            Try again
-          </button>
-        }
-      />
-    );
-  }
-
-  const getActivityIcon = (action: string) => {
-    switch (action) {
-      case "EXPENSE_ADDED":
-      case "EXPENSE_UPDATED":
-      case "EXPENSE_DELETED":
-        return <Receipt className="h-4 w-4 text-orange-500" />;
-      case "SETTLEMENT_MADE":
-      case "SETTLEMENT_REVERSED":
-        return <HandCoins className="h-4 w-4 text-emerald-500" />;
-      case "GROUP_CREATED":
-        return <Users className="h-4 w-4 text-blue-500" />;
-      case "USER_JOINED":
-        return <UserPlus className="h-4 w-4 text-indigo-500" />;
-      default:
-        return <Receipt className="h-4 w-4 text-muted-foreground" />;
-    }
-  };
-
-  const getActivityText = (activity: ActivityItem) => {
-    const details = activity.details || {};
-    switch (activity.action) {
-      case "EXPENSE_ADDED": {
-        const title = typeof details.title === "string" ? details.title : "Expense";
-        const totalMinor = typeof details.totalMinor === "string" ? details.totalMinor : undefined;
-        const currency = typeof details.currency === "string" ? details.currency : "USD";
-        const amountStr = totalMinor ? formatMinorUnitCurrency(totalMinor, currency) : "";
-        return `added an expense "${title}"${amountStr ? ` for ${amountStr}` : ""}`;
-      }
-      case "EXPENSE_UPDATED": {
-        const title = typeof details.title === "string" ? details.title : "Expense";
-        return `updated the expense "${title}"`;
-      }
-      case "EXPENSE_DELETED": {
-        const title = typeof details.title === "string" ? details.title : "Expense";
-        return `voided the expense "${title}"`;
-      }
-      case "SETTLEMENT_MADE": {
-        const amountMinor = typeof details.amountMinor === "string" ? details.amountMinor : undefined;
-        const currency = typeof details.currency === "string" ? details.currency : "USD";
-        const amountStr = amountMinor ? formatMinorUnitCurrency(amountMinor, currency) : "";
-        return `recorded a payment${amountStr ? ` of ${amountStr}` : ""}`;
-      }
-      case "SETTLEMENT_REVERSED": {
-        const amountMinor = typeof details.amountMinor === "string" ? details.amountMinor : undefined;
-        const currency = typeof details.currency === "string" ? details.currency : "USD";
-        const amountStr = amountMinor ? formatMinorUnitCurrency(amountMinor, currency) : "";
-        return `reversed a payment${amountStr ? ` of ${amountStr}` : ""}`;
-      }
-      case "GROUP_CREATED": {
-        const name = typeof details.name === "string" ? details.name : (activity.group?.name || "group");
-        return `created the group "${name}"`;
-      }
-      case "USER_JOINED":
-        return `joined the group`;
-      default:
-        return `performed an action`;
-    }
-  };
+  if (isLoading) return <div className="space-y-5" aria-label="Loading dashboard" aria-busy="true"><Skeleton className="h-10 w-40" /><Skeleton className="h-60 w-full rounded-2xl" /><Skeleton className="h-64 w-full rounded-2xl" /></div>;
+  if (isError || !data) return <EmptyState icon={Receipt} title="Dashboard unavailable" description="Your dashboard could not be loaded." action={<Button onClick={() => refetch()}>Try again</Button>} />;
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <PageHeader
-        title="Dashboard"
-        description="Overview of your expenses and balances across all groups."
-      />
+      <PageHeader title="Dashboard" description="Your balances, groups, and recent expenses." action={groups?.length ? <DropdownMenu>
+        <DropdownMenuTrigger className={buttonVariants()}><Plus className="size-4" aria-hidden="true" />Add expense</DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="max-h-72 w-[min(17rem,calc(100vw-2rem))] overflow-auto">
+          {groups.map((group) => <DropdownMenuItem key={group.id} render={<Link href={`/dashboard/groups/${group.id}?add=expense`} />}><span className="truncate">{group.name}</span><span className="ml-auto text-xs text-muted-foreground">{group.currency}</span></DropdownMenuItem>)}
+        </DropdownMenuContent>
+      </DropdownMenu> : <Button asChild><Link href="/dashboard/groups"><WalletCards className="size-4" aria-hidden="true" />Open groups</Link></Button>} />
+      {data.currencySummaries.length ? <div className={data.currencySummaries.length > 1 ? "grid gap-4 xl:grid-cols-2" : "grid gap-4"}>{data.currencySummaries.map((summary) => <BalanceOverview key={summary.currency} summary={summary} />)}</div> : <div className="workspace-panel"><h2 className="font-extrabold">No group balances yet</h2><p className="mt-1 text-sm text-muted-foreground">Create or join a group to track a shared expense.</p></div>}
 
-      {data.currencySummaries.length === 0 ? (
-        <Card className="shadow-sm">
-          <CardContent className="p-6 text-sm text-muted-foreground">No group balances yet.</CardContent>
-        </Card>
-      ) : (
-        data.currencySummaries.map((summary) => {
-          const netBalance = BigInt(summary.netBalanceMinor);
-          const absoluteNet = netBalance < ZERO_BIGINT ? -netBalance : netBalance;
-          return (
-            <section key={summary.currency} className="space-y-4" aria-labelledby={`balances-${summary.currency}`}>
-              <h2 id={`balances-${summary.currency}`} className="text-lg font-semibold">
-                {summary.currency} balances
-              </h2>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                <Card className="shadow-sm">
-                  <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Net outstanding balance</CardTitle><CardDescription>What remains after expenses and recorded payments.</CardDescription></CardHeader>
-                  <CardContent>
-                    <div className={`text-2xl font-bold tabular-nums sm:text-3xl ${netBalance > ZERO_BIGINT ? "text-emerald-600 dark:text-emerald-400" : netBalance < ZERO_BIGINT ? "text-destructive" : ""}`}>
-                      {netBalance > ZERO_BIGINT ? "+" : netBalance < ZERO_BIGINT ? "-" : ""}
-                      {formatMinorUnitCurrency(absoluteNet.toString(), summary.currency)}
-                    </div>
-                  </CardContent>
-                </Card>
-                <Card className="shadow-sm">
-                  <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-emerald-500">Others owe you</CardTitle><CardDescription>Outstanding receivables, not total spending.</CardDescription></CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400 sm:text-3xl">
-                      {formatMinorUnitCurrency(summary.totalOwedMinor, summary.currency)}
-                    </div>
-                  </CardContent>
-                </Card>
-                <Card className="shadow-sm sm:col-span-2 xl:col-span-1">
-                  <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-destructive">You owe others</CardTitle><CardDescription>Outstanding payables after payments.</CardDescription></CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold tabular-nums text-destructive sm:text-3xl">
-                      {formatMinorUnitCurrency(summary.totalOwingMinor, summary.currency)}
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-            </section>
-          );
-        })
-      )}
-
-      <Card className="shadow-sm">
-        <CardHeader><CardTitle>Recent payments</CardTitle><CardDescription>Recorded settlements are shown separately from your remaining outstanding balance.</CardDescription></CardHeader>
-        <CardContent>
-          {data.recentSettlements.length === 0 ? <p className="text-sm text-muted-foreground">No payments recorded yet.</p> : <div className="divide-y rounded-xl border">
-            {data.recentSettlements.map((settlement) => <div key={settlement.id} className="flex min-h-14 items-center justify-between gap-4 px-4 py-3"><div><p className="text-sm font-medium">{settlement.kind === "REVERSAL" ? "Reversed payment" : "Payment recorded"}</p><p className="text-xs text-muted-foreground">{formatDistanceToNow(new Date(settlement.date), { addSuffix: true })}</p></div><span className="font-semibold tabular-nums">{formatMinorUnitCurrency(settlement.amountMinor, settlement.currency)}</span></div>)}
-          </div>}
-        </CardContent>
-      </Card>
-
-      <div className="grid min-w-0 gap-4 xl:grid-cols-2">
-        {data.currencySummaries.map((summary) => {
-          const chartData = summary.spendingChart.map((item) => ({ month: item.month, spending: Number(item.spendingMinor) / 100 }));
-          return (
-            <Card key={summary.currency} className="min-w-0 shadow-sm">
-              <CardHeader>
-                <CardTitle>{summary.currency} Spending Overview</CardTitle>
-                <CardDescription>Your spending over the last 6 months in {summary.currency}.</CardDescription>
-              </CardHeader>
-              <CardContent className="min-w-0 px-3 sm:px-5">
-                <div className="mt-4 h-64 w-full min-w-0 sm:h-[300px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={chartData}>
-                      <XAxis dataKey="month" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
-                      <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => formatMinorUnitCurrency(String(Math.round(Number(value) * 100)), summary.currency)} />
-                      <Tooltip cursor={{ fill: "rgba(0,0,0,0.1)" }} contentStyle={{ borderRadius: "8px", border: "none", boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)" }} />
-                      <Bar dataKey="spending" fill="currentColor" radius={[4, 4, 0, 0]} className="fill-primary" />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-
-        <Card className="shadow-sm xl:col-span-2">
-          <CardHeader>
-            <CardTitle>Recent Activity</CardTitle>
-            <CardDescription>Latest actions in your network.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-5">
-              {data.recentActivities.length === 0 ? (
-                <div className="rounded-xl bg-muted/60 px-4 py-8 text-center text-sm text-muted-foreground">
-                  No recent activity yet.
-                </div>
-              ) : (
-                data.recentActivities.map((activity) => {
-                  const userName = activity.user?.name || "Someone";
-                  const userImage = activity.user?.image || "";
-                  return (
-                    <div key={activity.id} className="flex items-start gap-3">
-                      <Avatar className="h-9 w-9">
-                        <AvatarImage src={userImage} alt="Avatar" />
-                        <AvatarFallback>{userName.substring(0, 2).toUpperCase()}</AvatarFallback>
-                      </Avatar>
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <p className="text-sm font-medium leading-5">
-                          {userName}{" "}
-                          <span className="font-normal text-muted-foreground">
-                            {getActivityText(activity)}
-                          </span>
-                        </p>
-                        <p className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-xs leading-5 text-muted-foreground">
-                          {getActivityIcon(activity.action)}
-                          {formatDistanceToNow(new Date(activity.createdAt), { addSuffix: true })}
-                          {activity.group?.name && ` in ${activity.group.name}`}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </CardContent>
-        </Card>
+      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        <section className="workspace-panel">
+          <div className="workspace-panel-heading"><h2>Recent expenses</h2><Link href="/dashboard/search">Find expenses <ArrowRight className="size-4" aria-hidden="true" /></Link></div>
+          {data.recentExpenses.length ? <ul className="divide-y">{data.recentExpenses.map((expense) => <li key={expense.id} className="workspace-row">
+            <span className="workspace-row-icon"><Receipt className="size-4" aria-hidden="true" /></span>
+            <Link href={`/dashboard/groups/${expense.groupId}`} className="workspace-row-text hover:underline focus-visible:ring-2 focus-visible:ring-ring"><strong>{expense.title}</strong><span>{formatDistanceToNow(new Date(expense.date), { addSuffix: true })}</span></Link>
+            <strong className="text-right tabular-nums">{formatMinorUnitCurrency(expense.totalMinor, expense.currency)}</strong>
+          </li>)}</ul> : <p className="workspace-panel-empty">No expenses to show yet.</p>}
+        </section>
+        <section className="workspace-panel">
+          <div className="workspace-panel-heading"><h2>Your groups</h2><Link href="/dashboard/groups">View all <ArrowRight className="size-4" aria-hidden="true" /></Link></div>
+          {groups?.length ? <ul className="divide-y">{groups.slice(0, 4).map((group) => <li key={group.id}><Link href={`/dashboard/groups/${group.id}`} className="workspace-row rounded-lg hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"><span className="workspace-row-icon group-identity" aria-hidden="true">{group.name.slice(0, 2).toUpperCase()}</span><span className="workspace-row-text"><strong>{group.name}</strong><span>{group.members.length} {group.members.length === 1 ? "member" : "members"}</span></span><span className="text-xs text-muted-foreground">{group.currency}</span><ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /></Link></li>)}</ul> : <p className="workspace-panel-empty">{groups ? "No active groups yet." : "Group list is available on the Groups page."}</p>}
+        </section>
+        {data.currencySummaries.map((summary) => <SpendingChart key={summary.currency} summary={summary} />)}
+        <section className="workspace-panel">
+          <div className="workspace-panel-heading"><h2>Recent payments</h2></div>
+          {data.recentSettlements.length ? <ul className="divide-y">{data.recentSettlements.map((payment) => <li key={payment.id} className="workspace-row"><span className="workspace-row-icon"><HandCoins className="size-4" aria-hidden="true" /></span><span className="workspace-row-text"><strong>{payment.kind === "REVERSAL" ? "Reversed payment" : "Payment recorded"}</strong><span>{formatDistanceToNow(new Date(payment.date), { addSuffix: true })}</span></span><strong className="text-right tabular-nums">{formatMinorUnitCurrency(payment.amountMinor, payment.currency)}</strong></li>)}</ul> : <p className="workspace-panel-empty">No repayments recorded yet.</p>}
+        </section>
+        <section className="workspace-panel">
+          <div className="workspace-panel-heading"><h2>Recent activity</h2><Link href="/dashboard/activity">View activity <ArrowRight className="size-4" aria-hidden="true" /></Link></div>
+          {data.recentActivities.length ? <ul className="divide-y">{data.recentActivities.map((item) => <li key={item.id} className="workspace-row"><span className="workspace-row-icon group-identity" aria-hidden="true">{item.user?.name.slice(0, 2).toUpperCase() ?? "S"}</span><span className="workspace-row-text"><strong>{activityTitle(item)}</strong><span>{item.user?.name ?? "A member"}{item.group?.name ? ` · ${item.group.name}` : ""}</span></span><time className="text-right text-xs text-muted-foreground" dateTime={item.createdAt}>{formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}</time></li>)}</ul> : <p className="workspace-panel-empty">Your group activity will appear here.</p>}
+        </section>
       </div>
     </div>
   );

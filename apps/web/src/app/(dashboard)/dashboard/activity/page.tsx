@@ -115,34 +115,34 @@ export default function ActivityPage() {
       {data.data.length === 0 ? (
         <EmptyState icon={Activity} title="No activity yet" description="Actions in your groups will appear here." />
       ) : (
-        <div className="space-y-3">
+        <ol className="workspace-panel space-y-1">
           {data.data.map((activity) => {
             const userName = activity.user?.name || "Someone";
             const userImage = activity.user?.image || "";
             return (
-              <div
+              <li
                 key={activity.id}
-                className="flex items-center gap-4 rounded-xl border bg-card p-4 shadow-sm transition-colors hover:bg-muted/40"
+                className="workspace-row min-h-16 border-b last:border-0"
               >
                 <Avatar className="h-10 w-10 shrink-0">
                   <AvatarImage src={userImage} alt="Avatar" />
-                  <AvatarFallback>{userName.substring(0, 2).toUpperCase()}</AvatarFallback>
+                  <AvatarFallback className="bg-accent font-extrabold text-accent-foreground">{userName.substring(0, 2).toUpperCase()}</AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="text-sm font-medium leading-tight">
                     {userName}{" "}
                     <span className="font-normal text-muted-foreground">{getActivityText(activity)}</span>
                   </p>
-                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                     {getActivityIcon(activity.action)}
-                    {formatDistanceToNow(new Date(activity.createdAt), { addSuffix: true })}
+                    <time dateTime={activity.createdAt}>{formatDistanceToNow(new Date(activity.createdAt), { addSuffix: true })}</time>
                     {activity.group?.name && ` in ${activity.group.name}`}
                   </p>
                 </div>
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ol>
       )}
     </div>
   );

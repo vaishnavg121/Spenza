@@ -43,14 +43,14 @@ export function NotificationCenter() {
           </span>
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-80">
-        <div className="flex items-center justify-between px-2 py-1.5">
-          <span className="px-1.5 py-1 text-xs font-medium text-muted-foreground">Notifications</span>
+      <DropdownMenuContent align="end" className="w-[min(22rem,calc(100vw-1.25rem))] rounded-2xl p-1.5">
+        <div className="flex min-h-11 items-center justify-between gap-2 px-2 py-1.5">
+          <span className="px-1.5 py-1 text-sm font-extrabold text-foreground">Notifications</span>
           {unreadCount > 0 && (
             <Button
               variant="ghost"
               size="sm"
-              className="text-xs h-8 px-2"
+              className="min-h-11 text-xs px-2"
               onClick={() => markReadMutation.mutate(undefined)}
               disabled={markReadMutation.isPending}
             >
