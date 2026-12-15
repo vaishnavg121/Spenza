@@ -2,24 +2,15 @@ import webpush from "web-push";
 import { PrismaClient } from "@prisma/client";
 import { logger } from "../lib/logger.js";
 import { env } from "../config/env.js";
+import { isSupportedPushEndpoint } from "./push-endpoint.js";
 
 function setupVapid(): boolean {
-  const isProduction = env.NODE_ENV === "production";
-  const vapidPublicKey = env.VAPID_PUBLIC_KEY || process.env.VAPID_PUBLIC_KEY;
-  const vapidPrivateKey = env.VAPID_PRIVATE_KEY || process.env.VAPID_PRIVATE_KEY;
-  const vapidSubject = env.VAPID_SUBJECT || process.env.VAPID_SUBJECT || "mailto:test@spenza.local";
-
-  if (vapidPublicKey && vapidPrivateKey) {
-    webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
-    return true;
+  const { WEB_PUSH_ENABLED, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT } = env;
+  if (!WEB_PUSH_ENABLED || !VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY || !VAPID_SUBJECT) {
+    return false;
   }
-
-  if (isProduction) {
-    throw new Error("VAPID keys (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY) are required in production.");
-  }
-
-  logger.info("Web Push: disabled in local development");
-  return false;
+  webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+  return true;
 }
 
 const isWebPushEnabled = setupVapid();
@@ -43,6 +34,7 @@ export class DefaultPushService implements PushService {
     });
 
     for (const sub of subscriptions) {
+      if (!isSupportedPushEndpoint(sub.endpoint)) continue;
       try {
         await webpush.sendNotification(
           {
@@ -51,18 +43,19 @@ export class DefaultPushService implements PushService {
           },
           JSON.stringify(payload)
         );
-      } catch (error: any) {
-        if (error.statusCode === 404 || error.statusCode === 410) {
-          // Subscription has expired or is no longer valid
-          await this.prisma.pushSubscription.delete({ where: { id: sub.id } });
+      } catch (error) {
+        const status = typeof error === "object" && error !== null && "statusCode" in error ? error.statusCode : undefined;
+        if (status === 404 || status === 410) {
+          await this.prisma.pushSubscription.deleteMany({ where: { id: sub.id, userId } });
         } else {
-          logger.error({ error }, "Failed to send push notification");
+          logger.error({ status }, "Failed to send push notification");
         }
       }
     }
   }
 
   async processOutbox(): Promise<void> {
+    if (!isWebPushEnabled) return;
     const pendingEvents = await this.prisma.outboxEvent.findMany({
       where: { status: "PENDING" },
       take: 10,

@@ -3,7 +3,6 @@ import type {
   AcceptInviteResult,
   GroupInviteRepository,
   InviteContext,
-  InviteCreationGroup,
 } from "../group-invites/group-invite-repository.js";
 import { GroupInviteService } from "../group-invites/group-invite-service.js";
 import { GroupInviteTokenCodec } from "../group-invites/group-invite-token.js";
@@ -13,18 +12,18 @@ const secret = "test-group-invite-secret-with-at-least-thirty-two-bytes";
 
 class InMemoryInviteRepository implements GroupInviteRepository {
   actorRole: "ADMIN" | "MEMBER" | null = "ADMIN";
+  isArchived = false;
   inviteHash: string | null = null;
   members = new Map<string, "ADMIN" | "MEMBER">([["inviter_1", "ADMIN"]]);
   friendshipStatus: "PENDING" | "ACCEPTED" | "DECLINED" | null = null;
   lastMembershipRole: "ADMIN" | "MEMBER" | null = null;
 
-  async findForCreation(groupId: string, _actorUserId: string): Promise<InviteCreationGroup | null> {
-    if (groupId !== "group_1") return null;
-    return { id: groupId, name: "Trip", currency: "INR", actorRole: this.actorRole };
-  }
-
-  async storeInviteHash(_groupId: string, inviteHash: string): Promise<void> {
+  async storeInviteHash(groupId: string, _actorUserId: string, inviteHash: string) {
+    if (groupId !== "group_1" || !this.actorRole) return "NOT_FOUND" as const;
+    if (this.actorRole !== "ADMIN") return "FORBIDDEN" as const;
+    if (this.isArchived) return "ARCHIVED" as const;
     this.inviteHash = inviteHash;
+    return "SAVED" as const;
   }
 
   async revokeInviteHash(_groupId: string, _actorUserId: string) {
@@ -83,6 +82,14 @@ describe("GroupInviteService", () => {
   it("rejects non-admin invite creation", async () => {
     repository.actorRole = "MEMBER";
     await expect(service.createInvite("member_1", "group_1")).rejects.toMatchObject({ statusCode: 403 });
+  });
+
+  it("rejects invite creation for an archived group", async () => {
+    repository.isArchived = true;
+    await expect(service.createInvite("inviter_1", "group_1")).rejects.toMatchObject({
+      statusCode: 409, code: "GROUP_ARCHIVED",
+    });
+    expect(repository.inviteHash).toBeNull();
   });
 
   it("previews and accepts a valid invite with MEMBER role and accepted friendship", async () => {

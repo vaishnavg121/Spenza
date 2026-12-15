@@ -344,6 +344,32 @@ async function main() {
   assert.deepEqual(new Map(saved.payments.map(row => [row.userId, row.contributionMinor])), new Map([[a.id, 701n], [b.id, 299n]]));
   console.log('Browser multi-payer form and offline write boundary passed');
 
+  await a.page.getByRole('button', { name: new RegExp(interfaceTitle) }).click();
+  const expenseDetails = a.page.getByRole('dialog', { name: interfaceTitle });
+  await expenseDetails.getByRole('button', { name: 'Edit expense' }).click();
+  await expenseDetails.getByLabel('Amount', { exact: true }).fill('12.00');
+  await expenseDetails.getByLabel('Amount paid by Release check', { exact: true }).fill('8.25');
+  await expenseDetails.getByLabel('Amount paid by Mobile profile verification', { exact: true }).fill('3.75');
+  await expenseDetails.getByLabel('Split method', { exact: true }).click();
+  await a.page.getByRole('option', { name: 'Percentage', exact: true }).click();
+  for (const input of await expenseDetails.getByRole('textbox', { name: /^Percentage for / }).all()) {
+   await input.fill('0');
+  }
+  await expenseDetails.getByLabel('Percentage for Release check').fill('60');
+  await expenseDetails.getByLabel('Percentage for Mobile profile verification').fill('40');
+  await expenseDetails.getByRole('button', { name: 'Save changes' }).click();
+  await expect(expenseDetails.getByRole('button', { name: 'Edit expense' })).toBeVisible();
+  const edited = ok(await call(b.page, `${base}/expenses/${saved.id}`), 'edited expense visible in second session');
+  assert.equal(edited.version, 2);
+  assert.equal(edited.totalMinor, '1200');
+  assert.equal(edited.split.type, 'PERCENTAGE');
+  assert.deepEqual(new Map(edited.payers.map(row => [row.userId, row.contributionMinor])), new Map([[a.id, '825'], [b.id, '375']]));
+  const allocations = new Map(edited.allocations.map(row => [row.userId, row.allocationMinor]));
+  assert.equal(allocations.get(a.id), '720');
+  assert.equal(allocations.get(b.id), '480');
+  assert.equal(await prisma.expenseRevision.count({ where: { expenseId: saved.id } }), 2);
+  console.log('Advanced expense edit passed in the browser and matched a second session and both stored revisions');
+
   await a.page.reload();
   await a.page.waitForFunction(() => Boolean(window.Clerk?.session?.user));
   assert.equal(ok(await call(a.page, '/v1/me'), 'reload profile').id, a.id);

@@ -16,7 +16,7 @@ export type ExpenseDraft = {
   splits: ExpenseDraftSplit[];
 };
 
-function formatBasisPoints(basisPoints: number): string {
+export function formatBasisPoints(basisPoints: number): string {
   const whole = Math.floor(basisPoints / 100);
   const fraction = (basisPoints % 100).toString().padStart(2, "0");
   return `${whole}.${fraction}`;
@@ -96,11 +96,26 @@ export function buildExpenseInput(
   }
 
   const memberIds = new Set(groupMemberIds);
-  const payers = draft.payers?.map(({ userId, value }) => {
+  const payers = buildExpensePayers(draft.payers ?? [{ userId: draft.payerId, value: draft.amount }], totalMinor, memberIds);
+  return {
+    title: draft.title.trim(),
+    totalMinor,
+    currency,
+    payers,
+    split: buildExpenseSplit(draft.splitType, draft.splits, totalMinor, memberIds),
+  };
+}
+
+export function buildExpensePayers(
+  entries: NonNullable<ExpenseDraft["payers"]>,
+  totalMinor: string,
+  memberIds: ReadonlySet<string>,
+): CreateExpenseInput["payers"] {
+  const payers = entries.map(({ userId, value }) => {
     const amountMinor = parseAmountToMinorUnit(value);
     if (!amountMinor || amountMinor === "0") throw new Error("Enter a positive amount for each payer");
     return { userId, amountMinor };
-  }) ?? [{ userId: draft.payerId, amountMinor: totalMinor }];
+  });
 
   if (payers.some(({ userId }) => !memberIds.has(userId))) {
     throw new Error("The payer must be a current group member");
@@ -110,8 +125,16 @@ export function buildExpenseInput(
   }
   const paidMinor = payers.reduce((sum, payer) => sum + BigInt(payer.amountMinor), BigInt(0));
   if (paidMinor !== BigInt(totalMinor)) throw new Error("Payer amounts must add up to the expense total");
+  return payers;
+}
 
-  const participants = selectedSplits(draft.splits);
+export function buildExpenseSplit(
+  splitType: ExpenseDraft["splitType"],
+  splits: ExpenseDraftSplit[],
+  totalMinor: string,
+  memberIds: ReadonlySet<string>,
+): ExpenseSplitInput {
+  const participants = selectedSplits(splits);
   if (participants.length === 0) {
     throw new Error("Select at least one participant");
   }
@@ -122,14 +145,12 @@ export function buildExpenseInput(
     throw new Error("Every participant must be a current group member");
   }
 
-  let split: ExpenseSplitInput;
-  switch (draft.splitType) {
+  switch (splitType) {
     case "EQUAL":
-      split = {
+      return {
         type: "EQUAL",
         participants: participants.map((participant) => ({ userId: participant.userId })),
       };
-      break;
     case "EXACT": {
       const exactParticipants = participants.map((participant) => {
         const amountMinor = parseAmountToMinorUnit(participant.value, 2);
@@ -145,8 +166,7 @@ export function buildExpenseInput(
       if (exactTotal !== BigInt(totalMinor)) {
         throw new Error("Exact amounts must add up to the expense total");
       }
-      split = { type: "EXACT", participants: exactParticipants };
-      break;
+      return { type: "EXACT", participants: exactParticipants };
     }
     case "PERCENTAGE": {
       const percentageParticipants = participants.map((participant) => {
@@ -163,8 +183,7 @@ export function buildExpenseInput(
       if (percentageTotal !== 10_000) {
         throw new Error("Percentages must add up to exactly 100%");
       }
-      split = { type: "PERCENTAGE", participants: percentageParticipants };
-      break;
+      return { type: "PERCENTAGE", participants: percentageParticipants };
     }
     case "SHARES": {
       const shareParticipants = participants.map((participant) => {
@@ -174,16 +193,7 @@ export function buildExpenseInput(
         }
         return { userId: participant.userId, shares };
       });
-      split = { type: "SHARES", participants: shareParticipants };
-      break;
+      return { type: "SHARES", participants: shareParticipants };
     }
   }
-
-  return {
-    title: draft.title.trim(),
-    totalMinor,
-    currency,
-    payers,
-    split,
-  };
 }

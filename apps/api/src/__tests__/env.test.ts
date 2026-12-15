@@ -38,4 +38,12 @@ describe("database environment configuration", () => {
     expect(EnvSchema.safeParse({ ...config, SUPABASE_SECRET_KEY: "sb_secret_example" }).success).toBe(true);
     expect(EnvSchema.safeParse({ ...config, SUPABASE_SERVICE_ROLE_KEY: "legacy-jwt" }).success).toBe(true);
   });
+
+  it("defaults to in-app notifications and requires full VAPID configuration to enable push", () => {
+    expect(EnvSchema.parse({ VAPID_PUBLIC_KEY: "unused" }).WEB_PUSH_ENABLED).toBe(false);
+    expect(EnvSchema.safeParse({ WEB_PUSH_ENABLED: "1" }).success).toBe(false);
+    expect(EnvSchema.parse({
+      WEB_PUSH_ENABLED: "1", VAPID_PUBLIC_KEY: "public", VAPID_PRIVATE_KEY: "private", VAPID_SUBJECT: "mailto:push@example.test",
+    }).WEB_PUSH_ENABLED).toBe(true);
+  });
 });

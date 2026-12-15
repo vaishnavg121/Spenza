@@ -25,11 +25,15 @@ export const EnvSchema = z
     VAPID_PUBLIC_KEY: z.string().optional(),
     VAPID_PRIVATE_KEY: z.string().optional(),
     VAPID_SUBJECT: z.string().optional(),
+    WEB_PUSH_ENABLED: z.enum(["0", "1"]).default("0").transform(value => value === "1"),
     CLERK_SECRET_KEY: z.string().optional(),
     CLERK_PUBLISHABLE_KEY: z.string().optional(),
     GROUP_INVITE_SECRET: z.string().min(32).optional(),
   })
   .superRefine((data, ctx) => {
+    if (data.WEB_PUSH_ENABLED && (!data.VAPID_PUBLIC_KEY || !data.VAPID_PRIVATE_KEY || !data.VAPID_SUBJECT)) {
+      ctx.addIssue({ code: "custom", path: ["WEB_PUSH_ENABLED"], message: "Web Push requires explicit VAPID configuration" });
+    }
     if (data.RECEIPTS_STORAGE === "supabase") {
       for (const field of ["RECEIPTS_BUCKET_NAME", "SUPABASE_URL"] as const) {
         if (!data[field]) ctx.addIssue({ code: "custom", path: [field], message: `${field} is required for Supabase receipts` });

@@ -135,6 +135,7 @@ export function serializeExpense(expense: ExpenseRecord): ExpenseResponse {
     totalMinor: expense.totalMinor.toString(),
     currency: expense.currency,
     splitType: expense.splitType,
+    split: reconstructSplit(expense),
     version: expense.version,
     date: expense.date.toISOString(),
     createdAt: expense.createdAt.toISOString(),

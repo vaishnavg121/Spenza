@@ -7,6 +7,7 @@ import {
 } from "@spenza/contracts";
 import { ValidationError } from "../errors/app-error.js";
 import { NotificationRepository, NotificationRecord } from "./notification-repository.js";
+import { isSupportedPushEndpoint } from "./push-endpoint.js";
 
 function encodeCursor(id: string): string {
   return Buffer.from(id, "utf8").toString("base64url");
@@ -38,6 +39,7 @@ export class NotificationService {
   constructor(private readonly repository: NotificationRepository) {}
 
   async subscribe(actorUserId: string, input: PushSubscriptionInput): Promise<void> {
+    if (!isSupportedPushEndpoint(input.endpoint)) throw new ValidationError("Unsupported Web Push endpoint");
     await this.repository.createSubscription({
       userId: actorUserId,
       endpoint: input.endpoint,

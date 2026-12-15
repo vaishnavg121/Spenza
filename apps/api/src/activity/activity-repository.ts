@@ -1,4 +1,5 @@
 import { PrismaClient, Prisma, ActivityAction } from "@prisma/client";
+import { ValidationError } from "../errors/app-error.js";
 
 export type ActivityRecord = {
   id: string;
@@ -78,22 +79,19 @@ export class PrismaActivityRepository implements ActivityRepository {
     groupIds: string[],
     options: { cursorId?: string; take: number }
   ): Promise<ActivityRecord[]> {
-    let cursorRecord: { createdAt: Date; id: string } | null = null;
-    if (options.cursorId) {
-      cursorRecord = await this.prisma.activity.findUnique({
-        where: { id: options.cursorId },
-        select: { createdAt: true, id: true },
-      });
-    }
-
     const whereClause: Prisma.ActivityWhereInput = {
       OR: [
-        ...(groupIds.length > 0 ? [{ groupId: { in: groupIds } }] : []),
+        { groupId: { in: groupIds }, group: { members: { some: { userId } } } },
         { userId, groupId: null },
       ],
     };
 
-    if (cursorRecord) {
+    if (options.cursorId) {
+      const cursorRecord = await this.prisma.activity.findFirst({
+        where: { ...whereClause, id: options.cursorId },
+        select: { createdAt: true, id: true },
+      });
+      if (!cursorRecord) throw new ValidationError("Invalid cursor");
       whereClause.AND = [
         {
           OR: [

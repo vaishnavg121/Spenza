@@ -64,7 +64,7 @@ describe("NotificationService", () => {
     const service = new NotificationService(repo);
 
     await service.subscribe("user_1", {
-      endpoint: "https://push.example.com",
+      endpoint: "https://fcm.googleapis.com/fcm/send/disposable-endpoint",
       keys: { p256dh: "key", auth: "auth" }
     });
 
@@ -79,11 +79,21 @@ describe("NotificationService", () => {
     const service = new NotificationService(repo);
 
     await service.subscribe("user_1", {
-      endpoint: "https://push.example.com",
+      endpoint: "https://fcm.googleapis.com/fcm/send/disposable-endpoint",
       keys: { p256dh: "key", auth: "auth" }
     });
 
     await service.unsubscribe("user_2", "sub_1");
     expect(repo.subs).toHaveLength(1); // Not deleted
+  });
+
+  it("keeps unapproved push destinations out of storage", async () => {
+    const repo = new InMemoryNotificationRepo();
+    const service = new NotificationService(repo);
+    await expect(service.subscribe("user_1", {
+      endpoint: "https://example.test/push",
+      keys: { p256dh: "key", auth: "auth" },
+    })).rejects.toMatchObject({ statusCode: 400 });
+    expect(repo.subs).toHaveLength(0);
   });
 });

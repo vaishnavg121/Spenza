@@ -1,5 +1,6 @@
 import { PrismaClient, Prisma, Group, GroupMember, GroupRole, Activity } from "@prisma/client";
 import { CreateGroupInput, UpdateGroupInput } from "@spenza/contracts";
+import { ConflictError } from "../errors/app-error.js";
 
 export interface GroupWithMembers extends Group {
   members: (GroupMember & {
@@ -15,7 +16,7 @@ export interface GroupWithMembers extends Group {
   };
 }
 
-export interface GroupRepository {
+interface GroupDataAccess {
   createGroup(userId: string, data: CreateGroupInput): Promise<GroupWithMembers>;
   findGroupById(groupId: string): Promise<GroupWithMembers | null>;
   findGroupsByUserId(userId: string): Promise<GroupWithMembers[]>;
@@ -29,6 +30,10 @@ export interface GroupRepository {
   createActivity(userId: string, groupId: string, action: "GROUP_CREATED" | "USER_JOINED", details?: Record<string, unknown>): Promise<Activity>;
 }
 
+export interface GroupRepository extends GroupDataAccess {
+  withTransaction<T>(work: (transaction: GroupDataAccess) => Promise<T>): Promise<T>;
+}
+
 export class DuplicateGroupMemberError extends Error {
   constructor() {
     super("Group member already exists");
@@ -36,8 +41,8 @@ export class DuplicateGroupMemberError extends Error {
   }
 }
 
-export class PrismaGroupRepository implements GroupRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+class PrismaGroupDataAccess implements GroupDataAccess {
+  constructor(private readonly prisma: Prisma.TransactionClient) {}
 
   async createGroup(userId: string, data: CreateGroupInput): Promise<GroupWithMembers> {
     return this.prisma.group.create({
@@ -195,7 +200,7 @@ export class PrismaGroupRepository implements GroupRepository {
   }
 
   async hasFinancialHistory(groupId: string, userId: string): Promise<boolean> {
-    const [expenseCount, settlementCount] = await this.prisma.$transaction([
+    const [expenseCount, settlementCount] = await Promise.all([
       this.prisma.expense.count({
         where: {
           groupId,
@@ -241,5 +246,25 @@ export class PrismaGroupRepository implements GroupRepository {
         details: (details as Prisma.InputJsonValue) || {},
       },
     });
+  }
+}
+
+export class PrismaGroupRepository extends PrismaGroupDataAccess implements GroupRepository {
+  constructor(private readonly client: PrismaClient) {
+    super(client);
+  }
+
+  async withTransaction<T>(work: (transaction: GroupDataAccess) => Promise<T>): Promise<T> {
+    try {
+      return await this.client.$transaction(
+        (transaction) => work(new PrismaGroupDataAccess(transaction)),
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
+        throw new ConflictError("The group changed during this operation. Try again.", "GROUP_WRITE_CONFLICT");
+      }
+      throw error;
+    }
   }
 }

@@ -31,117 +31,86 @@ export class GroupService {
   }
 
   async updateGroup(actorUserId: string, groupId: string, data: UpdateGroupInput): Promise<GroupResponse> {
-    const group = await this.repository.findGroupById(groupId);
-    if (!group) {
-      throw new NotFoundError("Group not found");
-    }
+    return this.repository.withTransaction(async (transaction) => {
+      const group = await transaction.findGroupById(groupId);
+      const member = group?.members.find((entry) => entry.userId === actorUserId);
+      if (!group || !member) throw new NotFoundError("Group not found");
+      if (member.role !== "ADMIN") {
+        throw new ForbiddenError("Only group administrators can update group details");
+      }
 
-    // Object-level authorization: actor MUST be an ADMIN
-    const member = group.members.find((m) => m.userId === actorUserId);
-    if (!member) {
-      throw new NotFoundError("Group not found");
-    }
-    if (member.role !== "ADMIN") {
-      throw new ForbiddenError("Only group administrators can update group details");
-    }
+      if (data.currency !== undefined && data.currency !== group.currency) {
+        throw new ConflictError("A group’s currency is fixed when it’s created.", "GROUP_CURRENCY_IMMUTABLE");
+      }
 
-    if (data.currency !== undefined && data.currency !== group.currency) {
-      throw new ConflictError("A group’s currency is fixed when it’s created.", "GROUP_CURRENCY_IMMUTABLE");
-    }
-
-    const updated = await this.repository.updateGroup(groupId, data);
-    return this.serializeGroup(updated);
+      return this.serializeGroup(await transaction.updateGroup(groupId, data));
+    });
   }
 
   async addGroupMember(actorUserId: string, groupId: string, input: AddGroupMemberInput): Promise<GroupResponse> {
-    const group = await this.repository.findGroupById(groupId);
-    if (!group) {
-      throw new NotFoundError("Group not found");
-    }
-
-    // Object-level authorization: actor MUST be an ADMIN
-    const actorMember = group.members.find((m) => m.userId === actorUserId);
-    if (!actorMember) {
-      throw new NotFoundError("Group not found");
-    }
-    if (actorMember.role !== "ADMIN") {
-      throw new ForbiddenError("Only group administrators can add new members");
-    }
-
-    // Reject self and existing members before resolving friendship eligibility.
-    const existingMember = group.members.find((m) => m.userId === input.userId);
-    if (existingMember) {
-      throw new ConflictError("User is already a member of this group", "GROUP_MEMBER_ALREADY_EXISTS");
-    }
-
-    const targetUser = await this.repository.findAcceptedFriend(actorUserId, input.userId);
-    if (!targetUser) {
-      throw new ForbiddenError(
-        "Only accepted friends can be added to a group",
-        "ACCEPTED_FRIEND_REQUIRED",
-      );
-    }
-
-    try {
-      await this.repository.addMember(groupId, targetUser.id, "MEMBER");
-    } catch (error) {
-      if (error instanceof DuplicateGroupMemberError) {
+    return this.repository.withTransaction(async (transaction) => {
+      const group = await transaction.findGroupById(groupId);
+      const actorMember = group?.members.find((entry) => entry.userId === actorUserId);
+      if (!group || !actorMember) throw new NotFoundError("Group not found");
+      if (actorMember.role !== "ADMIN") {
+        throw new ForbiddenError("Only group administrators can add new members");
+      }
+      if (group.isArchived) {
+        throw new ConflictError("Restore the group before adding members", "GROUP_ARCHIVED");
+      }
+      if (group.members.some((entry) => entry.userId === input.userId)) {
         throw new ConflictError("User is already a member of this group", "GROUP_MEMBER_ALREADY_EXISTS");
       }
-      throw error;
-    }
-    await this.repository.createActivity(targetUser.id, groupId, "USER_JOINED", { name: targetUser.name });
+      const targetUser = await transaction.findAcceptedFriend(actorUserId, input.userId);
+      if (!targetUser) {
+        throw new ForbiddenError("Only accepted friends can be added to a group", "ACCEPTED_FRIEND_REQUIRED");
+      }
 
-    const updated = await this.repository.findGroupById(groupId);
-    if (!updated) {
-      throw new NotFoundError("Group not found");
-    }
-    return this.serializeGroup(updated);
+      try {
+        await transaction.addMember(groupId, targetUser.id, "MEMBER");
+      } catch (error) {
+        if (error instanceof DuplicateGroupMemberError) {
+          throw new ConflictError("User is already a member of this group", "GROUP_MEMBER_ALREADY_EXISTS");
+        }
+        throw error;
+      }
+      await transaction.createActivity(targetUser.id, groupId, "USER_JOINED", { name: targetUser.name });
+
+      const updated = await transaction.findGroupById(groupId);
+      if (!updated) throw new NotFoundError("Group not found");
+      return this.serializeGroup(updated);
+    });
   }
 
   async removeGroupMember(actorUserId: string, groupId: string, targetUserId: string): Promise<void> {
-    const group = await this.repository.findGroupById(groupId);
-    if (!group) {
-      throw new NotFoundError("Group not found");
-    }
+    await this.repository.withTransaction(async (transaction) => {
+      const actorMember = await transaction.findMember(groupId, actorUserId);
+      if (!actorMember) throw new NotFoundError("Group not found");
+      const leaving = actorUserId === targetUserId;
+      if (!leaving && actorMember.role !== "ADMIN") {
+        throw new ForbiddenError("Only group administrators can remove other members");
+      }
+      const targetMember = leaving ? actorMember : await transaction.findMember(groupId, targetUserId);
+      if (!targetMember) throw new NotFoundError("Member not found in group");
 
-    const actorMember = group.members.find((m) => m.userId === actorUserId);
-    if (!actorMember) {
-      throw new NotFoundError("Group not found");
-    }
+      if (targetMember.role === "ADMIN" && await transaction.countAdmins(groupId) <= 1) {
+        throw new ConflictError(
+          leaving
+            ? "The sole administrator cannot leave. Archive the group first."
+            : "The sole administrator cannot be removed",
+          "SOLE_ADMIN_REQUIRED",
+        );
+      }
 
-    const targetMember = group.members.find((m) => m.userId === targetUserId);
-    if (!targetMember) {
-      throw new NotFoundError("Member not found in group");
-    }
-
-    // Removing someone else requires administrator authority.
-    if (actorUserId !== targetUserId && actorMember.role !== "ADMIN") {
-      throw new ForbiddenError("Only group administrators can remove other members");
-    }
-
-    const adminCount = targetMember.role === "ADMIN"
-      ? await this.repository.countAdmins(groupId)
-      : 0;
-    if (targetMember.role === "ADMIN" && adminCount <= 1) {
-      throw new ConflictError(
-        actorUserId === targetUserId
-          ? "The sole administrator cannot leave. Archive the group or appoint another administrator first."
-          : "The sole administrator cannot be removed",
-        "SOLE_ADMIN_REQUIRED",
-      );
-    }
-
-    // Membership history is not yet modeled independently from active membership.
-    // Fail closed whenever removal would hide or orphan a member's financial history.
-    if (await this.repository.hasFinancialHistory(groupId, targetUserId)) {
-      throw new ConflictError(
-        "This member has expense or settlement history and cannot be removed safely",
-        "MEMBER_HAS_FINANCIAL_HISTORY",
-      );
-    }
-
-    await this.repository.removeMember(groupId, targetUserId);
+      // Active membership is required to retain access to a member's financial history.
+      if (await transaction.hasFinancialHistory(groupId, targetUserId)) {
+        throw new ConflictError(
+          "This member has expense or settlement history and cannot be removed safely",
+          "MEMBER_HAS_FINANCIAL_HISTORY",
+        );
+      }
+      await transaction.removeMember(groupId, targetUserId);
+    });
   }
 
   private serializeGroup(group: GroupWithMembers): GroupResponse {

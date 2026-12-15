@@ -6,6 +6,16 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.resolve(__dirname, "../.."),
   },
+  async headers() {
+    const privateHeaders = [
+      { key: "Cache-Control", value: "private, no-store" },
+      { key: "Referrer-Policy", value: "no-referrer" },
+    ];
+    return ["/join/:path*", "/login/:path*", "/signup/:path*"].map((source) => ({
+      source,
+      headers: privateHeaders,
+    }));
+  },
 };
 
 export default nextConfig;

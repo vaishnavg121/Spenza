@@ -8,6 +8,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { fetchExpenseByIdApi, updateExpenseApi, voidExpenseApi } from "@/lib/api-expenses";
 import { formatMinorUnitCurrency, formatMinorUnitToAmount, parseAmountToMinorUnit } from "@/lib/money";
+import { buildExpensePayers, buildExpenseSplit, createInitialExpenseSplits, formatBasisPoints } from "@/lib/expense-input";
 import { ReceiptManager } from "@/components/receipts/receipt-manager";
 import { useOffline } from "@/components/pwa/offline-banner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -20,7 +21,10 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 
 type Member = { id: string; name: string; image: string | null };
-type SplitEditMode = "UNCHANGED" | "EQUAL" | "EXACT";
+const splitLabels = { EQUAL: "Equal", EXACT: "Exact amounts", PERCENTAGE: "Percentage", SHARES: "Shares" } as const;
+const splitModes = ["EQUAL", "EXACT", "PERCENTAGE", "SHARES"] as const;
+type SplitEditMode = "UNCHANGED" | keyof typeof splitLabels;
+const splitEditLabels = { UNCHANGED: "Keep current split", ...splitLabels };
 
 interface ExpenseDetailDialogProps {
   expense: ExpenseResponse;
@@ -71,7 +75,7 @@ export function ExpenseDetailDialog({ expense, groupId, members, currentUserId, 
           <DialogDescription>{formatMinorUnitCurrency(current.totalMinor, current.currency)} · {format(new Date(current.date), "PPP")}</DialogDescription>
         </DialogHeader>
 
-        {editing ? (
+        {editing && !isArchived ? (
           <ExpenseEditForm expense={current} members={members} groupId={groupId} onCancel={() => setEditing(false)} onSaved={() => setEditing(false)} />
         ) : (
           <div className="space-y-6">
@@ -101,11 +105,11 @@ export function ExpenseDetailDialog({ expense, groupId, members, currentUserId, 
               <h3 className="font-semibold">Receipts</h3>
               <ReceiptManager groupId={groupId} expenseId={current.id} currentUserId={currentUserId} canAttach={!isArchived && !current.voidedAt} />
             </section>
-            {!current.voidedAt ? <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:justify-end">
+            {!current.voidedAt && !isArchived ? <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:justify-end">
               <Button variant="outline" onClick={() => setEditing(true)}><Pencil className="mr-2 size-4" />Edit expense</Button>
               <Button variant="destructive" onClick={() => setConfirmingVoid(true)}><Trash2 className="mr-2 size-4" />Void expense</Button>
             </div> : null}
-            {confirmingVoid ? <VoidConfirmation expense={current} groupId={groupId} onCancel={() => setConfirmingVoid(false)} onVoided={() => setConfirmingVoid(false)} /> : null}
+            {confirmingVoid && !isArchived ? <VoidConfirmation expense={current} groupId={groupId} onCancel={() => setConfirmingVoid(false)} onVoided={() => setConfirmingVoid(false)} /> : null}
           </div>
         )}
       </DialogContent>
@@ -132,38 +136,71 @@ function ExpenseEditForm({ expense, members, groupId, onCancel, onSaved }: { exp
   const [description, setDescription] = useState(expense.description ?? "");
   const [date, setDate] = useState(format(new Date(expense.date), "yyyy-MM-dd"));
   const [amount, setAmount] = useState(formatMinorUnitToAmount(expense.totalMinor));
-  const [payerId, setPayerId] = useState(expense.payers[0]?.userId ?? "");
+  const [payers, setPayers] = useState(() => Object.fromEntries(
+    expense.payers.map(({ userId, contributionMinor }) => [userId, formatMinorUnitToAmount(contributionMinor)]),
+  ));
   const [splitMode, setSplitMode] = useState<SplitEditMode>("UNCHANGED");
   const [selectedIds, setSelectedIds] = useState(() => new Set(expense.allocations.map((allocation) => allocation.userId)));
-  const [exactAmounts, setExactAmounts] = useState(() => Object.fromEntries(expense.allocations.map((allocation) => [allocation.userId, formatMinorUnitToAmount(allocation.allocationMinor)])));
+  const [splitValues, setSplitValues] = useState<Record<string, string>>({});
   const queryClient = useQueryClient();
+
+  function changeSplitMode(value: string | null) {
+    if (value === "UNCHANGED") {
+      setSplitMode(value);
+      return;
+    }
+    const mode = splitModes.find((entry) => entry === value);
+    if (!mode) return;
+    const values = Object.fromEntries(createInitialExpenseSplits([...selectedIds], mode)
+      .map((entry) => [entry.userId, entry.value]));
+    const original = expense.split;
+    if (mode === "EXACT") {
+      for (const allocation of expense.allocations) {
+        values[allocation.userId] = formatMinorUnitToAmount(allocation.allocationMinor);
+      }
+    }
+    if (mode === "PERCENTAGE" && original?.type === mode) {
+      for (const entry of original.participants) values[entry.userId] = formatBasisPoints(entry.percentageBps);
+    }
+    if (mode === "SHARES" && original?.type === mode) {
+      for (const entry of original.participants) values[entry.userId] = String(entry.shares);
+    }
+    setSplitValues(values);
+    setSplitMode(mode);
+  }
+
+  function setPayerSelected(userId: string, checked: boolean) {
+    setPayers((current) => {
+      if (checked) return { ...current, [userId]: Object.keys(current).length === 0 ? amount : "" };
+      const next = { ...current };
+      delete next[userId];
+      return next;
+    });
+  }
+
   const mutation = useMutation({
     mutationFn: async () => {
       const totalMinor = parseAmountToMinorUnit(amount);
       if (!title.trim()) throw new Error("Enter an expense description");
       if (!totalMinor || totalMinor === "0") throw new Error("Enter a valid positive amount");
-      if (expense.payers.length > 1 && totalMinor !== expense.totalMinor) throw new Error("Amount editing is unavailable for multi-payer expenses");
+      if (!date) throw new Error("Enter an expense date");
+      const memberIds = new Set(members.map((member) => member.id));
+      const contributions = Object.entries(payers).map(([userId, value]) => ({ userId, value }));
+      if (splitMode === "UNCHANGED" && expense.splitType === "EXACT" && totalMinor !== expense.totalMinor) {
+        throw new Error("Choose a split and update the participant amounts to match the new total");
+      }
       const input: UpdateExpenseInput = {
         expectedVersion: expense.version,
         title: title.trim(),
         description: description.trim() || null,
         date: new Date(`${date}T12:00:00.000Z`).toISOString(),
         totalMinor,
+        payers: buildExpensePayers(contributions, totalMinor, memberIds),
       };
-      if (expense.payers.length === 1) input.payers = [{ userId: payerId, amountMinor: totalMinor }];
       if (splitMode !== "UNCHANGED") {
-        const participants = members.filter((member) => selectedIds.has(member.id));
-        if (participants.length === 0) throw new Error("Select at least one participant");
-        if (splitMode === "EQUAL") input.split = { type: "EQUAL", participants: participants.map((member) => ({ userId: member.id })) };
-        else {
-          const exact = participants.map((member) => {
-            const amountMinor = parseAmountToMinorUnit(exactAmounts[member.id] ?? "");
-            if (amountMinor === null) throw new Error(`Enter a valid share for ${member.name}`);
-            return { userId: member.id, amountMinor };
-          });
-          if (exact.reduce((sum, participant) => sum + BigInt(participant.amountMinor), BigInt(0)) !== BigInt(totalMinor)) throw new Error("Exact shares must add up to the expense total");
-          input.split = { type: "EXACT", participants: exact };
-        }
+        input.split = buildExpenseSplit(splitMode, members.map(({ id }) => ({
+          userId: id, value: splitValues[id] ?? "", isSelected: selectedIds.has(id),
+        })), totalMinor, memberIds);
       }
       return updateExpenseApi(groupId, expense.id, input);
     },
@@ -182,12 +219,56 @@ function ExpenseEditForm({ expense, members, groupId, onCancel, onSaved }: { exp
   });
 
   return <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); mutation.mutate(); }}>
-    <div className="grid gap-4 sm:grid-cols-2"><Field label="Description"><Input aria-label="Description" value={title} onChange={(event) => setTitle(event.target.value)} /></Field><Field label="Amount"><Input aria-label="Amount" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} /></Field></div>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <Field label="Description"><Input aria-label="Description" value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
+      <Field label="Amount"><Input aria-label="Amount" inputMode="decimal" value={amount} onChange={(event) => {
+        const value = event.target.value;
+        setAmount(value);
+        const payerIds = Object.keys(payers);
+        if (payerIds.length === 1) setPayers({ [payerIds[0]]: value });
+      }} /></Field>
+    </div>
     <Field label="Notes"><Input aria-label="Notes" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Optional notes" /></Field>
     <Field label="Date"><Input aria-label="Date" type="date" value={date} onChange={(event) => setDate(event.target.value)} /></Field>
-    {expense.payers.length === 1 ? <Field label="Paid by"><Select value={payerId} onValueChange={(value) => value && setPayerId(value)} items={Object.fromEntries(members.map((member) => [member.id, member.name]))}><SelectTrigger>{members.find((member) => member.id === payerId)?.name ?? "Choose payer"}</SelectTrigger><SelectContent>{members.map((member) => <SelectItem key={member.id} value={member.id}>{member.name}</SelectItem>)}</SelectContent></Select></Field> : <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">This expense has multiple payers. Their contributions are preserved; payer and amount editing is unavailable in this MVP form.</p>}
-    <Field label="Split"><Select value={splitMode} onValueChange={(value) => value && setSplitMode(value as SplitEditMode)} items={{ UNCHANGED: "Keep current split", EQUAL: "Equal", EXACT: "Exact" }}><SelectTrigger>{splitMode === "UNCHANGED" ? "Keep current split" : splitMode === "EQUAL" ? "Equal" : "Exact amounts"}</SelectTrigger><SelectContent><SelectItem value="UNCHANGED">Keep current split</SelectItem><SelectItem value="EQUAL">Equal</SelectItem><SelectItem value="EXACT">Exact amounts</SelectItem></SelectContent></Select></Field>
-    {splitMode !== "UNCHANGED" ? <div className="space-y-3 rounded-xl border p-4">{members.map((member) => <div key={member.id} className="flex min-h-11 items-center gap-3"><Checkbox checked={selectedIds.has(member.id)} onCheckedChange={(checked) => setSelectedIds((current) => { const next = new Set(current); if (checked) next.add(member.id); else next.delete(member.id); return next; })} aria-label={`Include ${member.name}`} /><span className="min-w-0 flex-1 truncate text-sm font-medium">{member.name}</span>{splitMode === "EXACT" ? <Input className="w-28" inputMode="decimal" value={exactAmounts[member.id] ?? ""} disabled={!selectedIds.has(member.id)} onChange={(event) => setExactAmounts((current) => ({ ...current, [member.id]: event.target.value }))} aria-label={`${member.name} exact share`} /> : null}</div>)}</div> : null}
+    <fieldset className="space-y-2 rounded-xl border px-3 pb-3">
+      <legend className="px-1 text-sm font-medium">Paid by</legend>
+      {members.map((member) => <div key={member.id} className="flex min-h-11 items-center gap-3">
+        <label className="flex min-w-0 flex-1 items-center gap-3 text-sm">
+          <Checkbox checked={member.id in payers} onCheckedChange={(checked) => setPayerSelected(member.id, checked === true)} />
+          <span className="truncate">{member.name}</span>
+        </label>
+        {member.id in payers ? <Input className="w-28" inputMode="decimal" value={payers[member.id]}
+          onChange={(event) => setPayers((current) => ({ ...current, [member.id]: event.target.value }))}
+          aria-label={`Amount paid by ${member.name}`} /> : null}
+      </div>)}
+    </fieldset>
+    <Field label="Split">
+      <Select value={splitMode} onValueChange={changeSplitMode} items={splitEditLabels}>
+        <SelectTrigger aria-label="Split method">{splitEditLabels[splitMode]}</SelectTrigger>
+        <SelectContent>
+          <SelectItem value="UNCHANGED">Keep current split</SelectItem>
+          {splitModes.map((mode) => <SelectItem key={mode} value={mode}>{splitLabels[mode]}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </Field>
+    {splitMode !== "UNCHANGED" ? <fieldset className="space-y-2 rounded-xl border px-3 pb-3">
+      <legend className="px-1 text-sm font-medium">Participants</legend>
+      {members.map((member) => <div key={member.id} className="flex min-h-11 items-center gap-3">
+        <label className="flex min-w-0 flex-1 items-center gap-3 text-sm">
+          <Checkbox checked={selectedIds.has(member.id)} onCheckedChange={(checked) => setSelectedIds((current) => {
+            const next = new Set(current);
+            if (checked) next.add(member.id);
+            else next.delete(member.id);
+            return next;
+          })} />
+          <span className="truncate">{member.name}</span>
+        </label>
+        {splitMode !== "EQUAL" && selectedIds.has(member.id) ? <Input className="w-28"
+          inputMode={splitMode === "SHARES" ? "numeric" : "decimal"} value={splitValues[member.id] ?? ""}
+          onChange={(event) => setSplitValues((current) => ({ ...current, [member.id]: event.target.value }))}
+          aria-label={`${splitLabels[splitMode]} for ${member.name}`} /> : null}
+      </div>)}
+    </fieldset> : null}
     <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Button type="button" variant="outline" onClick={onCancel}>Cancel</Button><Button type="submit" disabled={mutation.isPending || isOffline}>{mutation.isPending ? "Saving…" : "Save changes"}</Button></div>
   </form>;
 }

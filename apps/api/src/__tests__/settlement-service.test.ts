@@ -42,8 +42,8 @@ class FakeAccess implements SettlementDataAccess {
     private readonly failActivity: () => boolean,
   ) {}
 
-  async loadGroupLedger(id: string): Promise<GroupLedger | null> {
-    if (id !== groupId) return null;
+  async loadGroupLedger(id: string, actorUserId: string): Promise<GroupLedger | null> {
+    if (id !== groupId || !this.members.has(actorUserId)) return null;
     const settlements: LedgerSettlement[] = [...this.state.settlements.values()].map((settlement) => ({
       currency: settlement.currency,
       payerId: settlement.payerId,
@@ -174,7 +174,7 @@ class FakeRepository implements SettlementRepository {
     } finally { release(); }
   }
 
-  loadGroupLedger(id: string) { return this.access().loadGroupLedger(id); }
+  loadGroupLedger(id: string, actorUserId: string) { return this.access().loadGroupLedger(id, actorUserId); }
   findSettlement(id: string, settlementId: string) { return this.access().findSettlement(id, settlementId); }
   findReversal(id: string, settlementId: string) { return this.access().findReversal(id, settlementId); }
   listSettlements(id: string, options: { cursorId?: string; take: number }) { return this.access().listSettlements(id, options); }

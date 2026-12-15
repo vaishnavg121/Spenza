@@ -40,7 +40,7 @@ export type SettlementIdempotencyScope = {
 export type StoredSettlementIdempotency = { fingerprint: string; response: unknown };
 
 export interface SettlementDataAccess {
-  loadGroupLedger(groupId: string): Promise<GroupLedger | null>;
+  loadGroupLedger(groupId: string, actorUserId: string): Promise<GroupLedger | null>;
   findSettlement(groupId: string, settlementId: string): Promise<SettlementRecord | null>;
   findReversal(groupId: string, originalSettlementId: string): Promise<SettlementRecord | null>;
   listSettlements(groupId: string, options: { cursorId?: string; take: number }): Promise<SettlementRecord[]>;
@@ -148,9 +148,9 @@ function targetText(error: { meta?: { target?: unknown } }): string {
 class PrismaSettlementDataAccess implements SettlementDataAccess {
   constructor(private readonly prisma: Prisma.TransactionClient | PrismaClient) {}
 
-  async loadGroupLedger(groupId: string): Promise<GroupLedger | null> {
-    const group = await this.prisma.group.findUnique({
-      where: { id: groupId },
+  async loadGroupLedger(groupId: string, actorUserId: string): Promise<GroupLedger | null> {
+    const group = await this.prisma.group.findFirst({
+      where: { id: groupId, members: { some: { userId: actorUserId } } },
       select: {
         currency: true,
         isArchived: true,
@@ -294,7 +294,7 @@ class PrismaSettlementDataAccess implements SettlementDataAccess {
       },
     });
 
-    if (env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY) {
+    if (env.WEB_PUSH_ENABLED) {
       await this.prisma.outboxEvent.create({
         data: {
           type: "SETTLEMENT_MADE",

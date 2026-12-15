@@ -114,6 +114,7 @@ export const ExpenseResponseSchema = z.object({
   totalMinor: PositiveMinorUnitStringSchema,
   currency: CurrencyCodeSchema,
   splitType: z.enum(["EQUAL", "EXACT", "PERCENTAGE", "SHARES"]),
+  split: ExpenseSplitInputSchema.optional(),
   version: z.number().int().positive(),
   date: z.iso.datetime(),
   createdAt: z.iso.datetime(),

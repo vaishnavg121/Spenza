@@ -6,7 +6,7 @@ import {
   type GroupInviteCreated,
   type GroupInvitePreview,
 } from "@spenza/contracts";
-import { AppError, ForbiddenError, NotFoundError } from "../errors/app-error.js";
+import { AppError, ConflictError, ForbiddenError, NotFoundError } from "../errors/app-error.js";
 import type { GroupInviteRepository } from "./group-invite-repository.js";
 import { GroupInviteTokenCodec, InvalidGroupInviteTokenError } from "./group-invite-token.js";
 
@@ -18,12 +18,11 @@ export class GroupInviteService {
   ) {}
 
   async createInvite(actorUserId: string, groupId: string): Promise<GroupInviteCreated> {
-    const group = await this.repository.findForCreation(groupId, actorUserId);
-    if (!group || group.actorRole === null) throw new NotFoundError("Group not found");
-    if (group.actorRole !== "ADMIN") throw new ForbiddenError("Only group administrators can create invite links");
-
     const issued = this.tokenCodec.issue(groupId, actorUserId, this.now());
-    await this.repository.storeInviteHash(groupId, this.tokenCodec.hash(issued.token));
+    const result = await this.repository.storeInviteHash(groupId, actorUserId, this.tokenCodec.hash(issued.token));
+    if (result === "NOT_FOUND") throw new NotFoundError("Group not found");
+    if (result === "FORBIDDEN") throw new ForbiddenError("Only group administrators can create invite links");
+    if (result === "ARCHIVED") throw new ConflictError("Restore the group before creating an invite", "GROUP_ARCHIVED");
     return GroupInviteCreatedSchema.parse({ token: issued.token, expiresAt: issued.expiresAt.toISOString() });
   }
 

@@ -295,6 +295,10 @@ function groupWithActor(role: GroupRole = "ADMIN"): GroupWithMembers {
 }
 
 class MembershipTestRepository implements GroupRepository {
+  withTransaction<T>(work: (transaction: this) => Promise<T>): Promise<T> {
+    return work(this);
+  }
+
   group = groupWithActor();
   acceptedFriend: { id: string; name: string; email: string; image: string | null } | null = {
     id: friendId,

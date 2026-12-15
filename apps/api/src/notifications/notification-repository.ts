@@ -1,5 +1,5 @@
-import type { Prisma, PrismaClient, PushSubscription as PrismaPushSubscription, Notification as PrismaNotification } from "@prisma/client";
-import { ValidationError } from "../errors/app-error.js";
+import { Prisma, type PrismaClient, type PushSubscription as PrismaPushSubscription, type Notification as PrismaNotification } from "@prisma/client";
+import { ConflictError, ValidationError } from "../errors/app-error.js";
 
 export type PushSubscriptionRecord = PrismaPushSubscription;
 export type NotificationRecord = PrismaNotification;
@@ -19,11 +19,18 @@ export class PrismaNotificationRepository implements NotificationRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async createSubscription(data: Omit<PushSubscriptionRecord, "id" | "createdAt" | "updatedAt">): Promise<PushSubscriptionRecord> {
-    return this.prisma.pushSubscription.upsert({
-      where: { endpoint: data.endpoint },
-      update: { userId: data.userId, p256dh: data.p256dh, auth: data.auth },
-      create: data,
-    });
+    try {
+      return await this.prisma.pushSubscription.upsert({
+        where: { endpoint: data.endpoint, userId: data.userId },
+        update: { p256dh: data.p256dh, auth: data.auth },
+        create: data,
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new ConflictError("The subscription could not be saved", "PUSH_SUBSCRIPTION_CONFLICT");
+      }
+      throw error;
+    }
   }
 
   async deleteSubscription(subscriptionId: string, userId: string): Promise<void> {

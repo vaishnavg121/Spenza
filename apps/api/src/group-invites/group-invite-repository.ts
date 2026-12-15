@@ -1,12 +1,8 @@
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
+import { ConflictError } from "../errors/app-error.js";
 import { lockFriendship } from "../friends/friendship-lock.js";
 
-export type InviteCreationGroup = {
-  id: string;
-  name: string;
-  currency: string;
-  actorRole: "ADMIN" | "MEMBER" | null;
-};
+type InviteWriteFailure = "NOT_FOUND" | "FORBIDDEN";
 
 export type InviteContext = {
   groupId: string;
@@ -22,9 +18,8 @@ export type AcceptInviteResult = {
 };
 
 export interface GroupInviteRepository {
-  findForCreation(groupId: string, actorUserId: string): Promise<InviteCreationGroup | null>;
-  storeInviteHash(groupId: string, inviteHash: string): Promise<void>;
-  revokeInviteHash(groupId: string, actorUserId: string): Promise<"REVOKED" | "NOT_FOUND" | "FORBIDDEN">;
+  storeInviteHash(groupId: string, actorUserId: string, inviteHash: string): Promise<"SAVED" | "ARCHIVED" | InviteWriteFailure>;
+  revokeInviteHash(groupId: string, actorUserId: string): Promise<"REVOKED" | InviteWriteFailure>;
   findInviteContext(groupId: string, inviterId: string, inviteHash: string): Promise<InviteContext | null>;
   acceptInvite(groupId: string, inviterId: string, joinerId: string, inviteHash: string): Promise<AcceptInviteResult | null>;
 }
@@ -32,30 +27,48 @@ export interface GroupInviteRepository {
 export class PrismaGroupInviteRepository implements GroupInviteRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async findForCreation(groupId: string, actorUserId: string): Promise<InviteCreationGroup | null> {
-    const group = await this.prisma.group.findUnique({
-      where: { id: groupId },
-      select: {
-        id: true,
-        name: true,
-        currency: true,
-        members: { where: { userId: actorUserId }, select: { role: true }, take: 1 },
-      },
+  async storeInviteHash(groupId: string, actorUserId: string, inviteHash: string) {
+    return this.withTransaction(async (transaction) => {
+      const group = await transaction.group.findUnique({
+        where: { id: groupId },
+        select: {
+          isArchived: true,
+          members: { where: { userId: actorUserId }, select: { role: true } },
+        },
+      });
+      const role = group?.members[0]?.role;
+      if (!group || !role) return "NOT_FOUND";
+      if (role !== "ADMIN") return "FORBIDDEN";
+      if (group.isArchived) return "ARCHIVED";
+      await transaction.group.update({ where: { id: groupId }, data: { inviteLink: inviteHash } });
+      return "SAVED";
     });
-    if (!group) return null;
-    return { ...group, actorRole: group.members[0]?.role ?? null };
   }
 
-  async storeInviteHash(groupId: string, inviteHash: string): Promise<void> {
-    await this.prisma.group.update({ where: { id: groupId }, data: { inviteLink: inviteHash } });
+  async revokeInviteHash(groupId: string, actorUserId: string) {
+    return this.withTransaction(async (transaction) => {
+      const member = await transaction.groupMember.findUnique({
+        where: { groupId_userId: { groupId, userId: actorUserId } },
+        select: { role: true },
+      });
+      if (!member) return "NOT_FOUND";
+      if (member.role !== "ADMIN") return "FORBIDDEN";
+      await transaction.group.update({ where: { id: groupId }, data: { inviteLink: null } });
+      return "REVOKED";
+    });
   }
 
-  async revokeInviteHash(groupId: string, actorUserId: string): Promise<"REVOKED" | "NOT_FOUND" | "FORBIDDEN"> {
-    const group = await this.findForCreation(groupId, actorUserId);
-    if (!group || group.actorRole === null) return "NOT_FOUND";
-    if (group.actorRole !== "ADMIN") return "FORBIDDEN";
-    await this.prisma.group.update({ where: { id: groupId }, data: { inviteLink: null } });
-    return "REVOKED";
+  private async withTransaction<T>(work: (transaction: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    try {
+      return await this.prisma.$transaction(work, {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
+        throw new ConflictError("The group changed during this operation. Try again.", "GROUP_WRITE_CONFLICT");
+      }
+      throw error;
+    }
   }
 
   async findInviteContext(groupId: string, inviterId: string, inviteHash: string): Promise<InviteContext | null> {
@@ -66,7 +79,7 @@ export class PrismaGroupInviteRepository implements GroupInviteRepository {
         name: true,
         currency: true,
         members: {
-          where: { userId: inviterId },
+          where: { userId: inviterId, role: "ADMIN" },
           select: { user: { select: { id: true, name: true } } },
           take: 1,
         },
@@ -89,13 +102,13 @@ export class PrismaGroupInviteRepository implements GroupInviteRepository {
     joinerId: string,
     inviteHash: string,
   ): Promise<AcceptInviteResult | null> {
-    return this.prisma.$transaction(async (transaction) => {
+    return this.withTransaction(async (transaction) => {
       const context = await transaction.group.findFirst({
         where: {
           id: groupId,
           inviteLink: inviteHash,
           isArchived: false,
-          members: { some: { userId: inviterId } },
+          members: { some: { userId: inviterId, role: "ADMIN" } },
         },
         select: { id: true },
       });

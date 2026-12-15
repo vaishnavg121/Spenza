@@ -188,12 +188,15 @@ export class SettlementService {
     const requestFingerprint = fingerprint({ settlementId });
     try {
       return await this.repository.withTransaction(async (transaction) => {
-        await this.requireMemberLedger(transaction, actorUserId, groupId);
+        const ledger = await this.requireMemberLedger(transaction, actorUserId, groupId);
         const stored = await transaction.findIdempotency(scope);
         if (stored) return { settlement: this.replay(stored, requestFingerprint), replayed: true };
         const original = await transaction.findSettlement(groupId, settlementId);
         if (!original || original.kind !== "PAYMENT" || original.payerId !== actorUserId) {
           throw new NotFoundError("Settlement not found");
+        }
+        if (ledger.isArchived) {
+          throw new UnprocessableEntityError("Archived groups cannot reverse settlements", "GROUP_ARCHIVED");
         }
         if (await transaction.findReversal(groupId, settlementId)) {
           throw new ConflictError("Settlement has already been reversed", "SETTLEMENT_ALREADY_REVERSED");
@@ -245,7 +248,7 @@ export class SettlementService {
     actorUserId: string,
     groupId: string,
   ): Promise<GroupLedger> {
-    const ledger = await dataAccess.loadGroupLedger(groupId);
+    const ledger = await dataAccess.loadGroupLedger(groupId, actorUserId);
     if (!ledger || !ledger.currentMemberIds.has(actorUserId)) throw new NotFoundError("Group not found");
     return ledger;
   }

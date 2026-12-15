@@ -7,5 +7,7 @@ describe("safeAuthReturnPath", () => {
     expect(safeAuthReturnPath("https://attacker.example/join/token")).toBeUndefined();
     expect(safeAuthReturnPath("//attacker.example/join/token")).toBeUndefined();
     expect(safeAuthReturnPath("/dashboard")).toBeUndefined();
+    expect(safeAuthReturnPath("/join/.")).toBeUndefined();
+    expect(safeAuthReturnPath("/join/..")).toBeUndefined();
   });
 });

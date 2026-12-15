@@ -1,6 +1,7 @@
 import { PrismaClient, Prisma } from "@prisma/client";
 import { ExpenseRecord } from "../expenses/expense-repository.js";
 import { ExpenseSearchQuery } from "@spenza/contracts";
+import { ValidationError } from "../errors/app-error.js";
 
 export interface SearchRepository {
   findUserGroupIds(userId: string): Promise<string[]>;
@@ -24,7 +25,7 @@ export class PrismaSearchRepository implements SearchRepository {
   }
 
   async searchExpenses(
-    _userId: string,
+    userId: string,
     authorizedGroupIds: string[],
     query: ExpenseSearchQuery,
     cursorId?: string
@@ -41,6 +42,7 @@ export class PrismaSearchRepository implements SearchRepository {
 
     const where: Prisma.ExpenseWhereInput = {
       groupId: { in: targetGroupIds },
+      group: { members: { some: { userId } } },
       voidedAt: null,
     };
 
@@ -60,11 +62,10 @@ export class PrismaSearchRepository implements SearchRepository {
     }
 
     if (query.memberId) {
-      where.OR = [
-        ...(where.OR || []),
+      where.AND = [{ OR: [
         { splits: { some: { userId: query.memberId } } },
         { payments: { some: { userId: query.memberId } } },
-      ];
+      ] }];
     }
 
     if (query.dateFrom || query.dateTo) {
@@ -79,16 +80,14 @@ export class PrismaSearchRepository implements SearchRepository {
       if (query.maxAmountMinor) where.totalMinor.lte = BigInt(query.maxAmountMinor);
     }
 
-    let cursorRecord: { date: Date; createdAt: Date; id: string } | null = null;
     if (cursorId) {
-      cursorRecord = await this.prisma.expense.findUnique({
-        where: { id: cursorId },
+      const cursorRecord = await this.prisma.expense.findFirst({
+        where: { ...where, id: cursorId },
         select: { date: true, createdAt: true, id: true },
       });
-    }
-
-    if (cursorRecord) {
+      if (!cursorRecord) throw new ValidationError("Invalid cursor");
       where.AND = [
+        ...(Array.isArray(where.AND) ? where.AND : []),
         {
           OR: [
             { date: { lt: cursorRecord.date } },
