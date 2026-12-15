@@ -210,7 +210,7 @@ export function AddExpenseDialog({ groupId, members, currentUserId, currency = "
                   name="amount"
                   render={({ field }) => (
                      <FormItem>
-                        <FormLabel>Amount <span className="font-normal text-muted-foreground">({currency})</span></FormLabel>
+                        <div className="flex items-center gap-2"><FormLabel>Amount</FormLabel><span className="text-xs font-bold text-muted-foreground">{currency}</span></div>
                         <FormControl>
                         <Input
                             type="text"
