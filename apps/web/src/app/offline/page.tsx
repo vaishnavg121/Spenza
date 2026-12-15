@@ -1,15 +1,7 @@
-"use client";
-
 import { WifiOff, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export default function OfflinePage() {
-  const handleRetry = () => {
-    if (typeof window !== "undefined") {
-      window.location.reload();
-    }
-  };
-
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-12 text-center">
       <div className="mx-auto max-w-md space-y-6">
@@ -35,12 +27,14 @@ export default function OfflinePage() {
 
         <div className="pt-2">
           <Button
-            onClick={handleRetry}
+            asChild
             size="lg"
             className="w-full sm:w-auto min-h-[44px] px-8 bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
           >
-            <RefreshCw className="mr-2 h-4 w-4" />
-            Retry Connection
+            <a href="">
+              <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
+              Retry Connection
+            </a>
           </Button>
         </div>
       </div>

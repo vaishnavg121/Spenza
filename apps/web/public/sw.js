@@ -1,7 +1,7 @@
 // Spenza Service Worker - PWA Foundation
 // SAFE Caching Only - No Financial Mutations or Private API Caching
 
-const CACHE_NAME = "spenza-pwa-v2";
+const CACHE_NAME = "spenza-pwa-v3";
 
 const PRECACHE_ASSETS = [
   "/offline",
