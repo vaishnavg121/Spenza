@@ -1,5 +1,6 @@
 import { SignUp } from "@clerk/nextjs";
 import { headers } from "next/headers";
+import { spenzaAuthAppearance } from "@/components/auth/clerk-appearance";
 import { safeAuthReturnPath } from "@/lib/auth-return";
 
 export default async function SignUpPage({ searchParams }: { searchParams: Promise<{ redirect_url?: string | string[] }> }) {
@@ -7,6 +8,8 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
   const returnPath = safeAuthReturnPath(redirect_url, requestHeaders.get("host"));
   return (
     <SignUp
+      appearance={spenzaAuthAppearance}
+      fallback={<p className="auth-loading" role="status">Loading account setup…</p>}
       routing="path"
       path="/signup"
       fallbackRedirectUrl={returnPath ?? "/dashboard"}

@@ -1,5 +1,6 @@
 import { SignIn } from "@clerk/nextjs";
 import { headers } from "next/headers";
+import { spenzaAuthAppearance } from "@/components/auth/clerk-appearance";
 import { safeAuthReturnPath } from "@/lib/auth-return";
 
 export default async function AuthPage({ searchParams }: { searchParams: Promise<{ redirect_url?: string | string[] }> }) {
@@ -7,6 +8,8 @@ export default async function AuthPage({ searchParams }: { searchParams: Promise
   const returnPath = safeAuthReturnPath(redirect_url, requestHeaders.get("host"));
   return (
     <SignIn
+      appearance={spenzaAuthAppearance}
+      fallback={<p className="auth-loading" role="status">Loading sign-in…</p>}
       routing="path"
       path="/login"
       fallbackRedirectUrl={returnPath ?? "/dashboard"}

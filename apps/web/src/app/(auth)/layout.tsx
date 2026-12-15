@@ -1,24 +1,26 @@
-import { ReactNode } from "react";
+import type { ReactNode } from "react";
+import { ArrowDownLeft, ArrowRight, Check } from "lucide-react";
+import { SpenzaBrand } from "@/components/layout/spenza-brand";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="grid min-h-dvh bg-muted/40 lg:grid-cols-[minmax(0,1fr)_minmax(24rem,0.8fr)]">
-      <div className="hidden bg-primary p-10 text-primary-foreground lg:flex lg:flex-col lg:justify-between">
-        <div className="flex items-center gap-2 text-lg font-bold">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-primary-foreground/15 text-sm">S</span>
-          Spenza
+    <div className="auth-shell">
+      <aside className="auth-story hidden lg:flex">
+        <SpenzaBrand className="text-[1.65rem]" />
+        <div className="auth-story-content">
+          <p className="auth-story-title">Good company.<br /><span>Clear balances.</span></p>
+          <p>Keep the dinner bill, the weekend away, and the household budget in their own shared groups.</p>
+          <div className="auth-story-ledger" aria-hidden="true">
+            <div className="flex items-center gap-3"><span className="auth-story-incoming"><ArrowDownLeft className="size-5" /></span><div><p>Weekend in Porto</p><span>Example balance</span></div><strong className="ml-auto">€56.00</strong></div>
+            <div className="auth-story-payment"><Check className="size-4" /><span>Jules</span><ArrowRight className="size-3" /><span>Maya</span><strong className="ml-auto">€28.00</strong></div>
+          </div>
         </div>
-        <div className="max-w-md">
-          <p className="text-4xl font-semibold tracking-tight text-balance">Shared expenses, clearly organized.</p>
-          <p className="mt-4 text-base leading-7 text-primary-foreground/75">
-            Keep track of groups, balances, and the little details that make sharing easier.
-          </p>
-        </div>
-        <p className="text-sm text-primary-foreground/65">Sign in to continue where you left off.</p>
-      </div>
-      <div className="flex min-h-dvh items-center justify-center p-4 sm:p-6 lg:p-10">
-        {children}
-      </div>
+      </aside>
+
+      <main className="auth-main">
+        <div className="auth-mobile-brand lg:hidden"><SpenzaBrand className="text-[1.55rem]" /></div>
+        <div className="auth-form-area">{children}</div>
+      </main>
     </div>
   );
 }

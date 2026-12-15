@@ -5,6 +5,17 @@ test('renders the public homepage', async ({ page }) => {
   await expect(page).toHaveTitle(/Spenza/);
 });
 
+test('walks through the example expense, split and repayments', async ({ page }) => {
+  await page.goto('/');
+  const preview = page.getByRole('figure', { name: 'Example workspace' });
+  await expect(preview.getByRole('button', { name: 'Split' })).toHaveAttribute('aria-pressed', 'true');
+  await preview.getByRole('button', { name: 'Expense', exact: true }).click();
+  await expect(preview.getByText('Paid by', { exact: true })).toBeVisible();
+  await preview.getByRole('button', { name: 'Settle', exact: true }).click();
+  await expect(preview.getByText('Suggested repayments', { exact: true })).toBeVisible();
+  await expect(preview.getByText('$28.00', { exact: true })).toHaveCount(2);
+});
+
 test('redirects unauthenticated user to login', async ({ page }) => {
   await page.goto('/dashboard');
   await expect(page).toHaveURL((url) => url.pathname === '/login');

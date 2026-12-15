@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import "@fontsource-variable/manrope";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Providers } from "@/components/providers";
@@ -51,6 +52,10 @@ export default function RootLayout({
           signUpUrl="/signup"
           signInFallbackRedirectUrl="/dashboard"
           signUpFallbackRedirectUrl="/dashboard"
+          localization={{
+            signIn: { start: { title: "Welcome back", subtitle: "Sign in to your Spenza account." } },
+            signUp: { start: { title: "Create your account", subtitle: "Start sharing expenses with Spenza." } },
+          }}
         >
         <ThemeProvider
           attribute="class"
