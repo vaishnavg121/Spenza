@@ -2,7 +2,7 @@
 
 ## Release status
 
-**Protected staging is live and the new production ledger is ready. The public domain still serves the previous deployment.** The owner authorized an empty ledger, the required migrations and promotion after release acceptance. Vercel requires the account holder to accept the Clerk Marketplace terms before the free production identity instance can be created. Ordinary registration and the production financial smoke tests remain open.
+**The production API is live, and the web candidate is staged.** The owner authorized an empty ledger, the required migrations and promotion after release acceptance. The owner accepted the Clerk Marketplace terms, and Vercel provisioned the free production identity instance. The public web domain serves the previous deployment pending production authentication and multi-user financial acceptance.
 
 | Item | Verified state |
 | --- | --- |
@@ -14,7 +14,8 @@
 | Staging API | [Protected Vercel API](https://spenza-api-preview-raptors3.vercel.app), Express in Mumbai on Node 24, deployment `dpl_6xDuUhZHdmJ8Q8rxKK1KruR8S1PA`, source `a0ea4a9`. |
 | Database | Separate Supabase Free Mumbai projects `spenza-preview-data` and `spenza-production-data`. Both use a private `spenza` schema and a dedicated limited pooled runtime role. Production has all five migrations applied and zero users, groups, expenses, settlements or receipts. The legacy Google Cloud database and backups remain preserved with billing suspended. |
 | Receipt storage | Separate private staging and production `spenza-receipts` buckets, each with a 10 MiB limit and JPEG, PNG and WebP support. Live upload, read and removal evidence is staging-only. |
-| Clerk and Vercel | Staging uses matching development credentials and exact-origin checks. Both staging projects require Vercel sign-in. The isolated production API project `spenza-api-production` has production-only runtime bindings and awaits production Clerk. [Clerk Marketplace terms](https://vercel.com/raptors3/~/integrations/accept-terms/clerk?source=cli). |
+| Production API | [Production API readiness](https://spenza-api-production.vercel.app/health/ready) on `dpl_3YSH4CBsxBQDVPZrcWPrommoRZer`, source `16a023a`. Liveness and database readiness returned 200, signed-out profile requests returned 401, and CORS accepted the exact public web origin. |
+| Clerk and Vercel | Staging uses development credentials and exact-origin checks. Production-only keys in both projects belong to the new live Clerk instance. Clerk verified the configured same-domain proxy at `https://spenza-nu.vercel.app/__clerk`. |
 | Notifications | The free release uses in-app settlement notifications. Browser push registration and dispatch are disabled by default. Cross-device background delivery and durable worker scheduling remain outside verified coverage. |
 | Costs | Vercel Hobby and Supabase Free for staging and production. Google Cloud billing is disabled. Paid resource count for this work is zero. |
 
@@ -69,7 +70,7 @@ The configured checkout was clean and matched the verified GitHub commit. Work p
 | Tracked-history credential screening | PASS for the targeted patterns | Matched credential-shaped strings in vendored Prisma setup examples. No application Clerk secret, GitHub token, Google API key, private key or live database connection was identified by this limited scan. |
 | Production readiness | BLOCKED | Legacy-data reconciliation or explicit authorization for a fresh ledger, separate production migration approval, normal Clerk registration and remaining production acceptance checks are outstanding. |
 
-The browser fixture uses ticket-based sessions for development accounts. A separate browser test completed ordinary password sign-in and the development email challenge on an existing disposable account. Registration, Google OAuth, account recovery, device restarts, and the Clerk development-session refresh warning remain tracked in the authentication acceptance gate.
+The multi-user staging fixture uses ticket-based sessions for development accounts. Separate browser tests completed ordinary password sign-in on an existing disposable account and normal registration on a generated staging deployment. A real email code arrived in a private test inbox and verification opened the dashboard. Production authentication and account recovery remain tracked in the acceptance gate.
 
 ## Hosted staging evidence
 
@@ -77,7 +78,7 @@ The browser fixture uses ticket-based sessions for development accounts. A separ
 | --- | --- | --- |
 | Hosted HTTP and isolation | PASS | Both staging aliases require Vercel authentication. With authorized access, the API returned 200 for liveness and database readiness. The web relay returned 200 for API health and 401 for the signed-out profile, preserved request IDs, and marked responses private and uncached. |
 | Desktop and mobile browser smoke | PASS | Landing, viewport overflow, sign-in redirect and Clerk widget checked at 1366 and 390 CSS pixels. Chrome screenshots retained locally. |
-| Clerk browser journeys | PASS for sign-in | Password sign-in passed with a disposable existing development account. Separate browser sessions passed device emulation, guest invitation and real JWT-based access. Staging registration did not reach email verification. Google OAuth and recovery were not exercised in staging. |
+| Clerk browser journeys | PASS on staging for signup, verification and sign-in | A browser completed the ordinary signup form and verified a delivered email code. Password sign-in passed separately with a disposable existing account. Separate sessions passed device emulation, guest invitation and real JWT-based access. |
 | Ledger, Friends, receipts and notifications | PASS for covered staging workflows | Independent split totals, replay, concurrency, receipt authorization and byte checks, recipient-only repayment notification with navigation and persisted read state, reciprocal friend requests, and search, dashboard, activity and analytics were checked in isolated hosted runs. Receipt reattachment finalized in PostgreSQL after a browser assertion timed out. |
 | Seven-person hosted workflow | PASS | Seven distinct Clerk development accounts used the staging API and Supabase ledger. The independent restaurant bill oracle, zero-sum balances, repeated and revoked invites, browser multi-payer submission, offline write rejection, refresh and sign-out passed in the focused hosted run. |
 | Advanced expense edit | PASS | Chrome changed the total and two payer contributions, switched to a percentage split, and saved. A second Clerk session read the exact allocations and PostgreSQL contained two revisions. |

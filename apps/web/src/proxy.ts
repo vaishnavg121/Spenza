@@ -6,6 +6,7 @@ export default clerkMiddleware(async (auth, request) => {
 }, {
   signInUrl: "/login",
   signUpUrl: "/signup",
+  frontendApiProxy: process.env.NEXT_PUBLIC_CLERK_PROXY_URL ? { enabled: true } : undefined,
 });
 
 export const config = {
