@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchGroups } from "@/lib/api-groups";
 import type { GroupMemberResponse } from "@spenza/contracts";
@@ -9,13 +10,15 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
+import { Button } from "@/components/ui/button";
 import { Users } from "lucide-react";
 import Link from "next/link";
 
 export default function GroupsPage() {
+  const [archived, setArchived] = useState(false);
   const { data: groups, isLoading, isError, refetch } = useQuery({
-    queryKey: ["groups"],
-    queryFn: () => fetchGroups(),
+    queryKey: ["groups", archived],
+    queryFn: () => fetchGroups(archived),
   });
 
   return (
@@ -25,6 +28,10 @@ export default function GroupsPage() {
         description="Manage your shared expenses and the people you share them with."
         action={<CreateGroupDialog />}
       />
+      <div className="flex gap-2" role="group" aria-label="Group status">
+        <Button variant={archived ? "outline" : "default"} aria-pressed={!archived} onClick={() => setArchived(false)}>Active</Button>
+        <Button variant={archived ? "default" : "outline"} aria-pressed={archived} onClick={() => setArchived(true)}>Archived</Button>
+      </div>
 
       {isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Loading groups" aria-busy="true">
@@ -50,9 +57,9 @@ export default function GroupsPage() {
       ) : groups?.length === 0 ? (
         <EmptyState
           icon={Users}
-          title="No groups found"
-          description="Create a group to start splitting expenses with friends."
-          action={<CreateGroupDialog />}
+          title={archived ? "No archived groups" : "No active groups"}
+          description={archived ? "Archived groups will appear here." : "Create a group to start splitting expenses with friends."}
+          action={archived ? undefined : <CreateGroupDialog />}
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

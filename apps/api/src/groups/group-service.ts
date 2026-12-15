@@ -10,8 +10,8 @@ export class GroupService {
     return this.serializeGroup(group);
   }
 
-  async getUserGroups(actorUserId: string): Promise<GroupResponse[]> {
-    const groups = await this.repository.findGroupsByUserId(actorUserId);
+  async getUserGroups(actorUserId: string, archived = false): Promise<GroupResponse[]> {
+    const groups = await this.repository.findGroupsByUserId(actorUserId, archived);
     return groups.map((g) => this.serializeGroup(g));
   }
 
@@ -96,7 +96,7 @@ export class GroupService {
       if (targetMember.role === "ADMIN" && await transaction.countAdmins(groupId) <= 1) {
         throw new ConflictError(
           leaving
-            ? "The sole administrator cannot leave. Archive the group first."
+            ? "Transfer ownership to another member before leaving."
             : "The sole administrator cannot be removed",
           "SOLE_ADMIN_REQUIRED",
         );
@@ -110,6 +110,27 @@ export class GroupService {
         );
       }
       await transaction.removeMember(groupId, targetUserId);
+    });
+  }
+
+  async transferOwnership(actorUserId: string, groupId: string, targetUserId: string): Promise<GroupResponse> {
+    return this.repository.withTransaction(async (transaction) => {
+      const group = await transaction.findGroupById(groupId);
+      const actor = group?.members.find((member) => member.userId === actorUserId);
+      if (!group || !actor) throw new NotFoundError("Group not found");
+      if (actor.role !== "ADMIN") throw new ForbiddenError("Only group administrators can transfer ownership");
+      if (group.isArchived) throw new ConflictError("Restore the group before transferring ownership", "GROUP_ARCHIVED");
+      if (actorUserId === targetUserId) {
+        throw new ConflictError("Choose another group member", "INVALID_OWNERSHIP_TRANSFER");
+      }
+      const target = group.members.find((member) => member.userId === targetUserId);
+      if (!target) throw new NotFoundError("Member not found in group");
+
+      await transaction.updateMemberRole(groupId, targetUserId, "ADMIN");
+      await transaction.updateMemberRole(groupId, actorUserId, "MEMBER");
+      const updated = await transaction.findGroupById(groupId);
+      if (!updated) throw new NotFoundError("Group not found");
+      return this.serializeGroup(updated);
     });
   }
 

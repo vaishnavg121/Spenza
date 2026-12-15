@@ -1,6 +1,27 @@
 # Spenza feature verification matrix
 
-Discovery started from `b325b0d9810b930af6babdcf8e9b7fff3e0f14b1`. This is an open acceptance record. Rows marked **NOT VERIFIED** identify behavior or coverage still requiring execution. **BLOCKED** identifies an external or environment dependency. **FAIL** identifies a confirmed gap. A passing narrower check does not close the corresponding end-to-end row.
+Discovery started from `b325b0d9810b930af6babdcf8e9b7fff3e0f14b1`. The release disposition below assigns each row one status. Evidence in the detailed rows may describe narrower checks.
+
+## Release disposition on 15 December 2026
+
+| Status | Count | Matrix rows |
+| --- | ---: | --- |
+| PASS | 2 | SOC-02, DATA-01 |
+| FAIL | 0 | None recorded in this disposition. |
+| BLOCKED | 5 | AUTH-01, INV-02, UI-02, PWA-02, OPS-02 |
+| NOT VERIFIED | 31 | PUB-01, PUB-02, PUB-03, AUTH-02, AUTH-03, AUTH-04, SOC-01, GRP-01, GRP-02, GRP-03, GRP-04, INV-01, EXP-01, EXP-02, EXP-03, EXP-04, BAL-01, SET-01, SET-02, READ-01, READ-02, READ-03, READ-04, RCP-01, RCP-02, NOT-01, UI-01, PWA-01, DATA-02, OPS-01, OPS-03 |
+| NOT APPLICABLE | 4 | AUTH-05, SOC-03, NOT-02, NOT-03 |
+| Total | 42 | |
+
+The owner authorized a fresh production ledger. Legacy identity recovery and historical data reconciliation are outside this launch. The free deployment uses in-app notifications and leaves browser registration and the push worker disabled. Physical mobile and installed-device checks need devices that are unavailable in this session.
+
+### Evidence added or clarified
+
+- **AUTH-02–04, SOC-01–02, INV-01–02.** Separate Clerk development sessions exercised refreshed identity, accepted and declined requests, invitation-created friendships, guest redirection, mobile acceptance, repeat acceptance and revocation. Normal sign-up continuation, an expired production session and physical-device checks remain open.
+- **EXP-01–04, BAL-01, SET-01–02.** The hosted fixture independently checked seven-person exact allocations, all four split algorithms, payer contributions, zero-sum balances, replay and selected concurrent write cases. Void and settlement/reversal checks used committed records. The full browser edit boundary, archived financial writes, and the maximum amount and category controls have separate coverage requirements.
+- **READ-01–04, NOT-01, RCP-01–02.** Hosted staging returned financial read models from committed records, exercised the browser search filter, checked receipt bytes and deletion with private storage, and confirmed recipient-only in-app notification read state. Broader mixed-currency UI checks, provider expiry and interrupted-storage recovery remain open.
+- **DATA-01.** The five migration files ran cleanly on PostgreSQL 18.4 and the authorized empty Supabase production schema. Reapplying locally was a no-op and the Prisma model comparison found no drift. Production row counts and privileges match the fresh-ledger plan. A protected staging alias returned to the previous deployment without moving public traffic.
+- **OPS-03.** A second independent source review identified concurrency, authorization, pagination, invite and push issues. The release branch contains the corresponding transaction, scoping, referrer and push-gate fixes. Remaining verification includes hosted receipt cleanup behavior, dependency advisories and the final deployed production configuration.
 
 ## Test environments
 
@@ -8,8 +29,8 @@ Discovery started from `b325b0d9810b930af6babdcf8e9b7fff3e0f14b1`. This is an op
 | --- | --- |
 | Local browser | Use the development Clerk instance and a disposable PostgreSQL database, with distinct users, separate browser contexts, and unrelated groups. |
 | Local API | Existing Vitest suites exercise pure calculations and handlers with test doubles. Database-backed scenarios require separate evidence. |
-| Preview | Use an isolated database and a matching Clerk environment. Preview service URLs, allowed origins, and external storage remain to be verified. |
-| Production | The existing Vercel landing page answered HTTP 200. Authenticated acceptance is **BLOCKED** while the existing Cloud SQL instance is suspended and production configuration remains unverified. |
+| Preview | The protected Vercel web and API deployments use a separate Supabase Free database, private receipt storage and matching Clerk development credentials. |
+| Production | The existing Vercel landing page answered HTTP 200. The separate Supabase Free production ledger is migrated and empty. Authenticated acceptance is **BLOCKED** pending Clerk Marketplace acceptance, production identity setup and smoke tests. |
 | Devices | Browser emulation, real device testing, and installed PWA testing each require their own evidence. See the browser checks below. |
 
 ## Public pages, authentication, and account
@@ -23,7 +44,7 @@ Discovery started from `b325b0d9810b930af6babdcf8e9b7fff3e0f14b1`. This is an op
 | AUTH-02 | `src/proxy.ts`, `app/(dashboard)/layout.tsx`, `AppShell` | Direct protected routes, original destinations, expired sessions, logout, re-open, multiple tabs/devices, switching accounts and installed windows. | Clerk session. Clear private query state and installation subscriptions on actor change. | Playwright redirect probe. Account-scoped query isolation needs verified coverage. **NOT VERIFIED**. |
 | AUTH-03 | `middleware/auth.ts`, `identity/*`, `GET /v1/me` | Independently authenticate API requests, bind one internal identity, preserve legacy links, reject absent/invalid tokens and ambiguous matches. | Bearer Clerk session, `User` identity mapping, and environment allowlist. | Real Clerk JWT and distinct PostgreSQL mapping **PASS** with seven disposable development users. The same token was denied against a separate API configured for a different web origin. Verified primary email is covered by `clerk-identity.test.ts`. Expiry and legacy reconciliation **NOT VERIFIED**. |
 | AUTH-04 | `/dashboard/profile`, `PATCH /v1/me` | Display name and approved avatar edit, persisted and reflected in other users’ views. Validate invalid input, cross-account attempts, save failure and refresh. | Clerk profile UI, internal `User` and identity service. | Real mobile-emulated form saved a display name and built-in avatar, persisted to PostgreSQL and survived refresh. **PASS** for this journey. Cross-user display, desktop interaction, recovery and production **NOT VERIFIED**. |
-| AUTH-05 | Legacy `Session`, `Account`, `Verification`, `apps/api/src/identity` | Preserve accessible legacy identity data and avoid automatic ambiguous account merges. | PostgreSQL. Test against disposable seeded identities and reconcile. | `identity-service` and migration reports. Real legacy reconciliation **NOT VERIFIED**. |
+| AUTH-05 | Legacy `Session`, `Account`, `Verification`, `apps/api/src/identity` | Preserve accessible legacy identity data and avoid automatic ambiguous account merges. | PostgreSQL. Test against disposable seeded identities and reconcile. | Legacy data migration is **NOT APPLICABLE** to this owner-authorized empty launch. Ambiguous identity handling remains covered by local tests. |
 
 ## Social and membership
 
@@ -78,7 +99,7 @@ In this section, `G` means `/v1/groups/:groupId`. Use independently computed int
 | DATA-01 | Prisma schema and migrations | Rehearse fresh and production-shaped PostgreSQL, verify foreign keys, uniqueness, stale/concurrent writes, reconciliation, backup and restore. | Fresh PostgreSQL 18.4 replay and local forward deployment both **PASS**. Prisma schema diff reported no model-level drift. Existing production data, backed-up restore and migration history reconciliation **BLOCKED**. |
 | DATA-02 | `Category`, `RecurringExpense` and legacy financial fields | Preserve legacy persisted data and compatibility. Verify category use and the absence of new writes to obsolete finance representations. | Recurring expense execution **NOT APPLICABLE** because it is outside MVP and has no recovered route or scheduled handler. Legacy data checks **NOT VERIFIED**. |
 | OPS-01 | `GET /health`, `GET /v1/health`, environment, API server and CI | Verify production start and liveness separately from database readiness, CORS, release configuration and logs. | Liveness routes do not currently query PostgreSQL. Dependency readiness **NOT VERIFIED**. |
-| OPS-02 | Vercel, Supabase Free, Clerk, notification scheduler, suspended Google Cloud infrastructure | Verify HTTPS, DNS, preview and production isolation, secrets scopes, backups, cost, rollback and smoke tests. | Protected web and API staging, database readiness, and Preview-only environment bindings **PASS**. Authenticated production smoke and promotion are **BLOCKED** on data recovery or explicit authorization to start a fresh ledger, production migration approval, and launch acceptance. |
+| OPS-02 | Vercel, Supabase Free, Clerk, notification scheduler, suspended Google Cloud infrastructure | Verify HTTPS, DNS, preview and production isolation, secrets scopes, backups, cost, rollback and smoke tests. | Protected staging, database readiness, environment isolation and the production empty-ledger migration **PASS**. Clerk Marketplace terms, genuine production auth and financial acceptance are **BLOCKED**. |
 | OPS-03 | API and web security acceptance | Review authentication, access controls, caching, validation, dependency advisories, log redaction, secret history, storage policy and deployed configuration. | Dedicated review **NOT VERIFIED**. |
 
 ## Acceptance still open

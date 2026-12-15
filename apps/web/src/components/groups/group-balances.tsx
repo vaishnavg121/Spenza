@@ -19,9 +19,10 @@ interface BalancesListProps {
   groupId: string;
   members: GroupMember[];
   currentUserId: string;
+  isArchived?: boolean;
 }
 
-export function BalancesList({ groupId, members, currentUserId }: BalancesListProps) {
+export function BalancesList({ groupId, members, currentUserId, isArchived = false }: BalancesListProps) {
   const { data, isLoading, error } = useQuery({
     queryKey: ["balances", groupId],
     queryFn: () => fetchBalancesApi(groupId),
@@ -88,7 +89,7 @@ export function BalancesList({ groupId, members, currentUserId }: BalancesListPr
                </div>
             </div>
             
-            <SettleUpDialog 
+            {isArchived ? null : <SettleUpDialog
                groupId={groupId}
                currentUserId={currentUserId}
                suggestion={debt}
@@ -97,7 +98,7 @@ export function BalancesList({ groupId, members, currentUserId }: BalancesListPr
                currency={data.currency}
                isCurrentUserDebtor={isCurrentUserDebtor}
                isCurrentUserCreditor={isCurrentUserCreditor}
-            />
+            />}
           </div>
         );
       })}

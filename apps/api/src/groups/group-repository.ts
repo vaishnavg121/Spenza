@@ -19,11 +19,12 @@ export interface GroupWithMembers extends Group {
 interface GroupDataAccess {
   createGroup(userId: string, data: CreateGroupInput): Promise<GroupWithMembers>;
   findGroupById(groupId: string): Promise<GroupWithMembers | null>;
-  findGroupsByUserId(userId: string): Promise<GroupWithMembers[]>;
+  findGroupsByUserId(userId: string, archived?: boolean): Promise<GroupWithMembers[]>;
   updateGroup(groupId: string, data: UpdateGroupInput): Promise<GroupWithMembers>;
   findMember(groupId: string, userId: string): Promise<GroupMember | null>;
   addMember(groupId: string, userId: string, role: GroupRole): Promise<GroupMember>;
   removeMember(groupId: string, userId: string): Promise<void>;
+  updateMemberRole(groupId: string, userId: string, role: GroupRole): Promise<void>;
   countAdmins(groupId: string): Promise<number>;
   hasFinancialHistory(groupId: string, userId: string): Promise<boolean>;
   findAcceptedFriend(userId: string, friendUserId: string): Promise<{ id: string; name: string; email: string; image: string | null } | null>;
@@ -98,7 +99,7 @@ class PrismaGroupDataAccess implements GroupDataAccess {
     });
   }
 
-  async findGroupsByUserId(userId: string): Promise<GroupWithMembers[]> {
+  async findGroupsByUserId(userId: string, archived = false): Promise<GroupWithMembers[]> {
     return this.prisma.group.findMany({
       where: {
         members: {
@@ -106,7 +107,7 @@ class PrismaGroupDataAccess implements GroupDataAccess {
             userId,
           },
         },
-        isArchived: false,
+        isArchived: archived,
       },
       include: {
         members: {
@@ -135,6 +136,7 @@ class PrismaGroupDataAccess implements GroupDataAccess {
         ...(data.imageUrl !== undefined && { imageUrl: data.imageUrl }),
         ...(data.currency !== undefined && { currency: data.currency }),
         ...(data.isArchived !== undefined && { isArchived: data.isArchived }),
+        ...(data.isArchived === true && { inviteLink: null }),
       },
       include: {
         members: {
@@ -187,6 +189,13 @@ class PrismaGroupDataAccess implements GroupDataAccess {
           userId,
         },
       },
+    });
+  }
+
+  async updateMemberRole(groupId: string, userId: string, role: GroupRole): Promise<void> {
+    await this.prisma.groupMember.update({
+      where: { groupId_userId: { groupId, userId } },
+      data: { role },
     });
   }
 

@@ -1,4 +1,5 @@
 import { Router, Request, Response, NextFunction } from "express";
+import { z } from "zod";
 import { CreateGroupSchema, UpdateGroupSchema, AddGroupMemberSchema } from "@spenza/contracts";
 import { requireAuthenticatedActor } from "../middleware/auth.js";
 import { getTrustedClerkIdentity } from "../identity/clerk-identity.js";
@@ -50,8 +51,20 @@ export function createGroupRouter(groupService: GroupService = defaultGroupServi
   router.get("/v1/groups", requireAuthenticatedActor, async (req: Request, res: Response, next: NextFunction) => {
     try {
       const actorUserId = await resolveActor(req);
-      const groups = await groupService.getUserGroups(actorUserId);
+      const archived = z.enum(["true", "false"]).optional().parse(req.query.archived) === "true";
+      const groups = await groupService.getUserGroups(actorUserId, archived);
       res.status(200).json({ data: groups });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post("/v1/groups/:groupId/ownership", requireAuthenticatedActor, async (req, res, next) => {
+    try {
+      const actorUserId = await resolveActor(req);
+      const { userId } = AddGroupMemberSchema.parse(req.body);
+      const group = await groupService.transferOwnership(actorUserId, String(req.params.groupId), userId);
+      res.json({ data: group });
     } catch (error) {
       next(error);
     }

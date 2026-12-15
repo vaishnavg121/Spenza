@@ -2,7 +2,7 @@
 
 ## Release status
 
-**Protected staging is live. Public launch is blocked.** The Supabase Free staging project is provisioned and the separate Vercel Hobby web and API staging deployments are connected. The legacy Cloud Run API still returns HTTP 500. Google Cloud billing is disabled, and legacy records remain unavailable for reconciliation. The public site has its previous release. Production migration and promotion require separate approval.
+**Protected staging is live and the new production ledger is ready. The public domain still serves the previous deployment.** The owner authorized an empty ledger, the required migrations and promotion after release acceptance. Vercel requires the account holder to accept the Clerk Marketplace terms before the free production identity instance can be created. Ordinary registration and the production financial smoke tests remain open.
 
 | Item | Verified state |
 | --- | --- |
@@ -10,12 +10,13 @@
 | Working branch | `codex/spenza-production-revival` |
 | Existing web | `https://spenza-nu.vercel.app` returned HTTP 200 with the Spenza page title, 2026-12-13 |
 | Existing API | `https://spenza-api-qe6apliefq-el.a.run.app`, Cloud Run `asia-south1`, `/health` returned HTTP 500, 2026-12-13 |
-| Staging web | [Spenza protected preview](https://spenza-revival-preview-raptors3.vercel.app), project `spenza-web-preview`, Vercel staging `dpl_FAfT4ZYMtKUvMJKRcehdDjr56BEe`, source `7a90b8f`. |
-| Staging API | [Protected Vercel API](https://spenza-api-preview-raptors3.vercel.app), Express in Mumbai on Node 24, deployment `dpl_9xA4mWeCYXiDiWcDd8WCyDSuMKCd`, source `2f412df`. |
-| Database | Supabase Free in Mumbai, project `spenza-preview-data`, private `spenza` schema, five applied migrations. The runtime uses a separate restricted pooled role. The legacy Cloud SQL instance `spenza-db` is suspended and its backup contents are unverified. |
-| Receipt storage | Private Supabase `spenza-receipts` staging bucket with a 10 MiB limit and allowed JPEG, PNG, and WebP images. The legacy GCS bucket is preserved. |
-| Clerk and Vercel | Staging uses matching Clerk development credentials and validates the exact staging web origin. Both staging projects require Vercel sign-in. Production Clerk configuration and normal signup are unverified. |
-| Costs | Vercel Hobby and Supabase Free for the replacement staging environment. Google Cloud billing is disabled. Paid resource count for this work is zero. |
+| Staging web | [Spenza protected preview](https://spenza-revival-preview-raptors3.vercel.app), project `spenza-web-preview`, Vercel staging `dpl_8A1G5Cn89LkNetpxSwkPLuXxTaZ3`, source `f4f9c36`. |
+| Staging API | [Protected Vercel API](https://spenza-api-preview-raptors3.vercel.app), Express in Mumbai on Node 24, deployment `dpl_ArPyuANbZHkoMamfSdKTYhaChVKi`, source `f4f9c36`. |
+| Database | Separate Supabase Free Mumbai projects `spenza-preview-data` and `spenza-production-data`. Both use a private `spenza` schema and a dedicated limited pooled runtime role. Production has all five migrations applied and zero users, groups, expenses, settlements or receipts. The legacy Google Cloud database and backups remain preserved with billing suspended. |
+| Receipt storage | Separate private staging and production `spenza-receipts` buckets, each with a 10 MiB limit and JPEG, PNG and WebP support. Live upload, read and removal evidence is staging-only. |
+| Clerk and Vercel | Staging uses matching development credentials and exact-origin checks. Both staging projects require Vercel sign-in. The isolated production API project `spenza-api-production` has production-only runtime bindings and awaits production Clerk. [Clerk Marketplace terms](https://vercel.com/raptors3/~/integrations/accept-terms/clerk?source=cli). |
+| Notifications | The free release uses in-app settlement notifications. Browser push registration and dispatch are disabled by default. Cross-device background delivery and durable worker scheduling remain outside verified coverage. |
+| Costs | Vercel Hobby and Supabase Free for staging and production. Google Cloud billing is disabled. Paid resource count for this work is zero. |
 
 ## R1 baseline recovery
 
@@ -85,7 +86,6 @@ The temporary browser automation credential was revoked after testing. Disposabl
 
 ## Deployment and rollback gates
 
-- Keep incremental pushes on the revival branch. The existing Vercel production branch and Cloud Run deployment must be treated as live services pending an approved promotion.
-- Rehearse migrations against isolated PostgreSQL and reconcile against a production-shaped restore. Have the release owner explicitly approve any production migration after reviewing backup status, reconciliation, and rollback.
-- The free preview is provisioned and isolated. Reconcile existing data or obtain explicit approval for a fresh production ledger before any production migration.
-- The existing web rollback reference is Vercel deployment `dpl_GAvAuVKdTC6FY9nBBe44DvXZ4D7U` on project `spenza`. Before promotion, record the compatible API deployment and verify the dataset restore. Use the [migration runbook](DATABASE_MIGRATION_RUNBOOK.md) for rollback and restoration. A production rollback has not been exercised for this revival.
+- On 15 December 2026, PostgreSQL 18.4 replay applied all five migrations to a disposable schema. Migration status was current, a second apply was a no-op, and the Prisma model comparison reported no drift. The production run used only the separate empty Supabase project and verified the limited application's ledger access and lack of schema and migration privileges. See the [migration runbook](DATABASE_MIGRATION_RUNBOOK.md).
+- A temporary Vercel sign-in-protected alias was moved between two ready staging deployments and then removed. The existing public web rollback reference is `dpl_GAvAuVKdTC6FY9nBBe44DvXZ4D7U` on project `spenza`. It retains the existing legacy API dependency, which returns HTTP 500. Before any public switch, record the production-ready API and web candidates and their compatibility. [Vercel Hobby rollback procedure](https://vercel.com/docs/deployments/rollback-production-deployment).
+- Provision and verify the Clerk production instance, deploy a candidate without assigning the public domain, and meet the critical gates recorded in the [feature verification matrix](FEATURE_VERIFICATION_MATRIX.md). Use genuine production signup, verification, password login and independent sessions for final acceptance, and use purpose-made production accounts for the post-promotion smoke tests.

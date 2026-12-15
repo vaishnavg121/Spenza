@@ -118,6 +118,7 @@ export default function GroupDetailsPage({ params }: { params: Promise<{ id: str
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h1 className="truncate text-2xl font-bold tracking-tight sm:text-3xl">{group.name}</h1>
+              {group.isArchived ? <Badge variant="outline">Archived</Badge> : null}
               {group.currency && (
                 <Badge variant="secondary" className="font-mono text-xs">
                   {group.currency}
@@ -130,7 +131,7 @@ export default function GroupDetailsPage({ params }: { params: Promise<{ id: str
           </div>
         </div>
         <div className="grid w-full gap-2 sm:flex sm:w-auto sm:flex-wrap sm:justify-end">
-          {isCurrentUserAdmin ? (
+          {isCurrentUserAdmin && !group.isArchived ? (
             <>
               <AddMemberDialog
                 groupId={group.id}
@@ -139,12 +140,12 @@ export default function GroupDetailsPage({ params }: { params: Promise<{ id: str
               <ShareGroupDialog groupId={group.id} groupName={group.name} />
             </>
           ) : null}
-          <AddExpenseDialog
+          {group.isArchived ? null : <AddExpenseDialog
             groupId={group.id}
             members={formattedMembers}
             currentUserId={currentUserId}
             currency={group.currency}
-          />
+          />}
         </div>
       </div>
 
@@ -185,10 +186,10 @@ export default function GroupDetailsPage({ params }: { params: Promise<{ id: str
           <GroupExpenseList groupId={group.id} currentUserId={currentUserId} isArchived={group.isArchived} members={group.members} />
         </TabsContent>
         <TabsContent value="balances" className="pt-5 sm:pt-6">
-          <BalancesList groupId={group.id} members={membersForComponents} currentUserId={currentUserId} />
+          <BalancesList groupId={group.id} members={membersForComponents} currentUserId={currentUserId} isArchived={group.isArchived} />
         </TabsContent>
         <TabsContent value="settlements" className="pt-5 sm:pt-6">
-          <SettlementHistory groupId={group.id} members={membersForComponents} currentUserId={currentUserId} />
+          <SettlementHistory groupId={group.id} members={membersForComponents} currentUserId={currentUserId} isArchived={group.isArchived} />
         </TabsContent>
         <TabsContent value="members" className="space-y-4 pt-5 sm:pt-6">
           {group.members.map((member) => (

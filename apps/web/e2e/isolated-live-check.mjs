@@ -370,6 +370,28 @@ async function main() {
   assert.equal(await prisma.expenseRevision.count({ where: { expenseId: saved.id } }), 2);
   console.log('Advanced expense edit passed in the browser and matched a second session and both stored revisions');
 
+  const ownershipGroup = ok(await call(a.page, '/v1/groups', 'POST', { name: `${tag} ownership`, currency: 'INR' }), 'create ownership group');
+  const lifecycle = `/v1/groups/${ownershipGroup.id}`;
+  assert.equal((await call(a.page, lifecycle + '/leave', 'POST')).status, 409);
+  ok(await call(a.page, lifecycle + '/members', 'POST', { userId: b.id }), 'add accepted friend for transfer');
+  assert.equal((await call(b.page, lifecycle + '/ownership', 'POST', { userId: a.id })).status, 403);
+  const transferred = ok(await call(a.page, lifecycle + '/ownership', 'POST', { userId: b.id }), 'transfer group ownership');
+  assert.deepEqual(new Map(transferred.members.map(({ userId, role }) => [userId, role])), new Map([[a.id, 'MEMBER'], [b.id, 'ADMIN']]));
+  assert.equal((await call(a.page, lifecycle, 'PATCH', { isArchived: true })).status, 403);
+  const beforeArchive = ok(await call(b.page, lifecycle + '/invites', 'POST'), 'create pre-archive invite');
+  ok(await call(b.page, lifecycle, 'PATCH', { isArchived: true }), 'archive as successor');
+  assert.equal((await call(b.page, lifecycle + '/invites', 'POST')).status, 409);
+  const archived = ok(await call(b.page, '/v1/groups?archived=true'), 'list archived groups');
+  assert(archived.some(({ id }) => id === ownershipGroup.id));
+  const active = ok(await call(b.page, '/v1/groups'), 'list active groups');
+  assert(!active.some(({ id }) => id === ownershipGroup.id));
+  ok(await call(b.page, lifecycle, 'PATCH', { isArchived: false }), 'restore as successor');
+  assert.equal((await call(a.page, '/v1/group-invites/' + encodeURIComponent(beforeArchive.token))).status, 410);
+  assert.equal((await call(a.page, lifecycle + '/leave', 'POST')).status, 204);
+  assert.equal((await call(a.page, lifecycle)).status, 404);
+  assert.equal((await call(b.page, lifecycle + '/leave', 'POST')).status, 409);
+  console.log('Ownership transfer, archive and restore, invite retirement and last-administrator protection passed');
+
   await a.page.reload();
   await a.page.waitForFunction(() => Boolean(window.Clerk?.session?.user));
   assert.equal(ok(await call(a.page, '/v1/me'), 'reload profile').id, a.id);

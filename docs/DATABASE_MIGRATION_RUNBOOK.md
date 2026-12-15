@@ -10,6 +10,15 @@ The replacement uses Supabase Free in a private `spenza` schema. Rehearse with a
 4. Reconcile user and membership history, expenses, payer contributions, split allocations, settlements and reversals, attachment references, and per-currency balances. Rehearse the legacy minor-unit backfills on an isolated restore if needed. Confirm API readiness and run browser acceptance against the migrated preview before requesting promotion.
 5. Record the last compatible web and API deployment IDs before routing traffic to the new versions. If an application regression occurs, restore compatible aliases and retain additive migrations. If database recovery is needed, pause writes, restore the verified export to an isolated database, reconcile its data and receipt objects, and obtain approval before redirecting production traffic.
 
+### Authorized empty-ledger launch
+
+The 15 December 2026 launch preparation used the owner-authorized empty Supabase Free project `spenza-production-data`. The separate staging project and suspended Google Cloud database contain their own data. The new `spenza` schema and production bucket started empty.
+
+- Confirm the environment-specific Supabase project reference, the migration role's TLS session pool, and the absence of a Spenza schema. Abort on any unexpected existing schema and inspect migration history before retrying.
+- From disposable PostgreSQL, run the five migration files in order, run status, apply again, and compare the resulting Prisma model. Keep the migration files and the empty-ledger evidence with the release record.
+- On production, apply with the provisioning identity and confirm the five successful history rows plus zero users, groups, expenses, settlements and receipt rows. Verify that the separate transaction-pooled application role has ledger permissions and lacks schema-creation and migration-table permissions. Bind only the limited application identity to the production API project.
+- Rehearse traffic recovery on a temporary, protected staging alias. Before promotion, record both candidate deployment IDs and the previous web deployment. To recover public routing on Hobby, use immediate-previous-deployment rollback and check liveness, auth and readiness against the restored environment. Retain the new additive schema if routing is rolled back. Any data created after launch requires a fresh logical export and private object inventory before further database migration. [Vercel rollback procedure](https://vercel.com/docs/deployments/rollback-production-deployment).
+
 ## Legacy Cloud SQL procedure
 
 ## Overview

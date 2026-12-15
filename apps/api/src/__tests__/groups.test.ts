@@ -33,6 +33,7 @@ const { repository, service } = vi.hoisted(() => ({
     updateGroup: vi.fn(),
     addGroupMember: vi.fn(),
     removeGroupMember: vi.fn(),
+    transferOwnership: vi.fn(),
   },
 }));
 
@@ -151,7 +152,7 @@ describe("Group & Membership API Endpoints", () => {
     const res = await request(app("clerk_user_1")).get("/v1/groups");
     expect(res.status).toBe(200);
     expect(res.body.data).toHaveLength(1);
-    expect(service.getUserGroups).toHaveBeenCalledWith("internal_clerk_user_1");
+    expect(service.getUserGroups).toHaveBeenCalledWith("internal_clerk_user_1", false);
   });
 
   it("GET /v1/groups/:groupId returns group for authorized member", async () => {
@@ -341,6 +342,12 @@ class MembershipTestRepository implements GroupRepository {
     this.group.members = this.group.members.filter((groupMember) => groupMember.userId !== userId);
   }
 
+  async updateMemberRole(_groupId: string, userId: string, role: GroupRole): Promise<void> {
+    const entry = this.group.members.find((member) => member.userId === userId);
+    if (!entry) throw new Error("Missing group member");
+    entry.role = role;
+  }
+
   async countAdmins(_groupId: string): Promise<number> {
     return this.group.members.filter((groupMember) => groupMember.role === "ADMIN").length;
   }
@@ -430,6 +437,26 @@ describe("GroupService accepted-friend membership rules", () => {
 });
 
 describe("GroupService management safety", () => {
+  it("transfers administrator authority and keeps both users in the group", async () => {
+    const repository = new MembershipTestRepository();
+    repository.group.members.push(member(friendId, "MEMBER"));
+    const service = new GroupService(repository);
+    const group = await service.transferOwnership(actorId, "group_1", friendId);
+    expect(group.members.map(({ userId, role }) => [userId, role])).toEqual([[actorId, "MEMBER"], [friendId, "ADMIN"]]);
+    await expect(service.updateGroup(actorId, "group_1", { name: "No access" })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(service.removeGroupMember(friendId, "group_1", friendId))
+      .rejects.toMatchObject({ code: "SOLE_ADMIN_REQUIRED" });
+  });
+
+  it("does not change roles for a failed ownership transfer", async () => {
+    const repository = new MembershipTestRepository();
+    repository.group.members.push(member(friendId, "MEMBER"));
+    const service = new GroupService(repository);
+    await expect(service.transferOwnership(friendId, "group_1", actorId)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(service.transferOwnership(actorId, "group_1", "unrelated")).rejects.toBeInstanceOf(NotFoundError);
+    expect(repository.group.members.map(({ role }) => role)).toEqual(["ADMIN", "MEMBER"]);
+  });
+
   it("allows an administrator to rename a group", async () => {
     const repository = new MembershipTestRepository();
     const result = await new GroupService(repository).updateGroup(actorId, "group_1", { name: "Renamed group" });

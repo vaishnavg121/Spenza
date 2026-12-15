@@ -19,9 +19,10 @@ interface SettlementHistoryProps {
     user: { id: string; name: string; image: string | null };
   }[];
   currentUserId: string;
+  isArchived?: boolean;
 }
 
-export function SettlementHistory({ groupId, members, currentUserId }: SettlementHistoryProps) {
+export function SettlementHistory({ groupId, members, currentUserId, isArchived = false }: SettlementHistoryProps) {
   const isOffline = useOffline();
   const queryClient = useQueryClient();
   const [reversingId, setReversingId] = useState<string | null>(null);
@@ -108,7 +109,7 @@ export function SettlementHistory({ groupId, members, currentUserId }: Settlemen
               </div>
             </div>
 
-            {isPayment && !isReversed && isCurrentUserPayer && (
+            {!isArchived && isPayment && !isReversed && isCurrentUserPayer && (
               <Button
                 variant="outline"
                 size="sm"
