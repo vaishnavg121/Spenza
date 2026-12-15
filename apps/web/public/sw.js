@@ -64,7 +64,7 @@ self.addEventListener("fetch", (event) => {
 
   // 3. EXPLICIT EXCLUSIONS: API routes, Auth routes, Receipt URLs, Uploads
   if (
-    /^\/(?:api|v1|login|signup|join|_next\/data)(?:\/|$)/.test(url.pathname) ||
+    /^\/(?:api|v1|login|signup|join|__clerk|_next\/data)(?:\/|$)/.test(url.pathname) ||
     request.headers.has("Authorization")
   ) {
     return;

@@ -32,6 +32,7 @@ describe("production service worker", () => {
   it.each([
     { pathname: "/v1/me" },
     { pathname: "/login?redirect_url=/dashboard", mode: "navigate" },
+    { pathname: "/__clerk/v1/client/handshake", mode: "navigate" },
     { pathname: "/join/invite-token", mode: "navigate" },
     { pathname: "/private/attachment.png", destination: "image" },
     { pathname: "/_next/static/chunk.js?token=ignored", destination: "script" },
