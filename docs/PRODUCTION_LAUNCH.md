@@ -10,8 +10,8 @@
 | Working branch | `codex/spenza-production-revival` |
 | Existing web | `https://spenza-nu.vercel.app` returned HTTP 200 with the Spenza page title, 2026-12-13 |
 | Existing API | `https://spenza-api-qe6apliefq-el.a.run.app`, Cloud Run `asia-south1`, `/health` returned HTTP 500, 2026-12-13 |
-| Staging web | [Spenza protected preview](https://spenza-revival-preview-raptors3.vercel.app), project `spenza-web-preview`, Vercel staging `dpl_8A1G5Cn89LkNetpxSwkPLuXxTaZ3`, source `f4f9c36`. |
-| Staging API | [Protected Vercel API](https://spenza-api-preview-raptors3.vercel.app), Express in Mumbai on Node 24, deployment `dpl_ArPyuANbZHkoMamfSdKTYhaChVKi`, source `f4f9c36`. |
+| Staging web | [Spenza protected preview](https://spenza-revival-preview-raptors3.vercel.app), project `spenza-web-preview`, Vercel staging `dpl_E2T8LifwnJaEELYjTQM85y7kYgYG`, source `7605437`. |
+| Staging API | [Protected Vercel API](https://spenza-api-preview-raptors3.vercel.app), Express in Mumbai on Node 24, deployment `dpl_ZhoUpqPDaRWKhHYgjhafi1Eoc9AE`, source `7605437`. |
 | Database | Separate Supabase Free Mumbai projects `spenza-preview-data` and `spenza-production-data`. Both use a private `spenza` schema and a dedicated limited pooled runtime role. Production has all five migrations applied and zero users, groups, expenses, settlements or receipts. The legacy Google Cloud database and backups remain preserved with billing suspended. |
 | Receipt storage | Separate private staging and production `spenza-receipts` buckets, each with a 10 MiB limit and JPEG, PNG and WebP support. Live upload, read and removal evidence is staging-only. |
 | Clerk and Vercel | Staging uses matching development credentials and exact-origin checks. Both staging projects require Vercel sign-in. The isolated production API project `spenza-api-production` has production-only runtime bindings and awaits production Clerk. [Clerk Marketplace terms](https://vercel.com/raptors3/~/integrations/accept-terms/clerk?source=cli). |
@@ -80,9 +80,17 @@ The browser fixture uses ticket-based sessions for development accounts. A separ
 | Clerk browser journeys | PASS for sign-in | Password sign-in passed with a disposable existing development account. Separate browser sessions passed device emulation, guest invitation and real JWT-based access. Staging registration did not reach email verification. Google OAuth and recovery were not exercised in staging. |
 | Ledger, Friends, receipts and notifications | PASS for covered staging workflows | Independent split totals, replay, concurrency, receipt authorization and byte checks, recipient-only repayment notification with navigation and persisted read state, reciprocal friend requests, and search, dashboard, activity and analytics were checked in isolated hosted runs. Receipt reattachment finalized in PostgreSQL after a browser assertion timed out. |
 | Seven-person hosted workflow | PASS | Seven distinct Clerk development accounts used the staging API and Supabase ledger. The independent restaurant bill oracle, zero-sum balances, repeated and revoked invites, browser multi-payer submission, offline write rejection, refresh and sign-out passed in the focused hosted run. |
+| Advanced expense edit | PASS | Chrome changed the total and two payer contributions, switched to a percentage split, and saved. A second Clerk session read the exact allocations and PostgreSQL contained two revisions. |
+| Group lifecycle | PASS for tested workflows | A desktop administrator transferred ownership. The successor archived the group in mobile emulation, navigated through the archived group list and restored it. The former owner left, and the last administrator was prevented from leaving. PostgreSQL confirmed the final roles, retired invite and retained expense. An expense edit was denied while archived. |
 | PWA on protected staging | BLOCKED | The manifest loads with preview access. The service worker precaches the offline shell without credentials. The protected deployment returns 302 for that request and 200 when authorized. A public production installation has not been exercised. |
 
 The temporary browser automation credential was revoked after testing. Disposable Clerk accounts were removed. Test ledger records and receipt objects are isolated in the free preview project and are excluded from production migration.
+
+## Security verification
+
+- The second independent review drove fixes to atomic group changes, invite authorization, settlement reads, archived reversals, cursor scoping and push subscription ownership. Existing signed receipt URLs remain bounded by their expiry if a storage cleanup request fails. Staging exercise covered receipt replacement and removal. A live provider-outage recovery drill remains open.
+- `pnpm --filter @spenza/api test:coverage:ledger` passed 261 tests and measured 50.34% line and 81.26% branch coverage across the selected modules. Expense service measured 90.93% lines and 81.75% branches, and the split engine measured 96.72% lines and 94.64% branches. Repository coverage is mostly supplied by the separately recorded PostgreSQL journeys.
+- The production dependency audit fell from eight moderate and one low advisory to three moderate advisories after same-major parser and expansion updates. Remaining advisories concern the legacy Google storage UUID dependency and the lint tooling's minimatch dependency. The replacement uses Supabase storage. [UUID advisory](https://github.com/advisories/GHSA-w5hq-g745-h8pq), [minimatch advisory](https://github.com/advisories/GHSA-g3hv-75wg-m249), [second minimatch advisory](https://github.com/advisories/GHSA-c859-jr93-m5j4).
 
 ## Deployment and rollback gates
 
