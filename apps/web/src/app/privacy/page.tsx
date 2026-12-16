@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "Privacy | Spenza" };
 
 export default function PrivacyPage() {
   return (
-    <main className="mx-auto max-w-2xl space-y-6 px-5 py-12 leading-7 sm:px-8">
+    <main className="policy-page mx-auto max-w-2xl space-y-6 px-5 py-12 leading-7 sm:px-8">
       <Link href="/" className="font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring">Back to Spenza</Link>
       <h1 className="text-3xl font-semibold tracking-tight">Privacy</h1>
       <p>Spenza uses your account details to sign you in and connect your profile to the groups you join. Clerk manages sign-in and verification. Vercel hosts the application. Spenza stores application records in PostgreSQL and receipt images in private object storage.</p>

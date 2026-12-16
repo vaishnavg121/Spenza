@@ -5,8 +5,8 @@ export default function OfflinePage() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-12 text-center">
       <div className="mx-auto max-w-md space-y-6">
-        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-muted text-muted-foreground">
-          <WifiOff className="h-10 w-10 text-emerald-500" />
+        <div className="mx-auto empty-stamp">
+          <WifiOff className="size-7" />
         </div>
 
         <div className="space-y-2">
@@ -19,9 +19,9 @@ export default function OfflinePage() {
         </div>
 
         <div className="rounded-lg border border-border bg-card p-4 text-left text-xs text-muted-foreground shadow-sm">
-          <p className="font-semibold text-foreground mb-1">Online-Only Writes Policy</p>
+          <p className="font-semibold text-foreground mb-1">Your changes</p>
           <p>
-            To prevent financial discrepancies and guarantee split accuracy, expenses and settlements cannot be submitted offline. Your data remains safe and synchronized on our servers.
+            Expenses and settlements entered offline are unsaved. Reconnect before submitting them.
           </p>
         </div>
 
@@ -29,7 +29,7 @@ export default function OfflinePage() {
           <Button
             asChild
             size="lg"
-            className="w-full sm:w-auto min-h-[44px] px-8 bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
+            className="w-full sm:w-auto min-h-[44px] px-8 font-bold"
           >
             <a href="">
               <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />

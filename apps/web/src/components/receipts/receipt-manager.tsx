@@ -119,7 +119,7 @@ export function ReceiptManager({ groupId, expenseId, currentUserId, canAttach }:
           <Button
             variant="outline"
             size="sm"
-            className="h-8 text-xs text-muted-foreground"
+            className="min-h-11 border border-dashed border-input text-sm text-primary"
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploading || isOffline}
           >
@@ -137,7 +137,7 @@ export function ReceiptManager({ groupId, expenseId, currentUserId, canAttach }:
         <Button
           variant="ghost"
           size="sm"
-          className="h-8 text-xs text-blue-600 dark:text-blue-400"
+          className="min-h-11 bg-accent text-sm text-accent-foreground"
           onClick={() => void openReceipt(receipt.id)}
           disabled={isOffline || openingId !== null}
         >

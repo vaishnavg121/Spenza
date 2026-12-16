@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ExpenseResponse, UpdateExpenseInput } from "@spenza/contracts";
 import { format } from "date-fns";
+import { LedgerArt } from "@/components/ui/ledger-art";
 import { Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { fetchExpenseByIdApi, updateExpenseApi, voidExpenseApi } from "@/lib/api-expenses";
@@ -51,17 +52,14 @@ export function ExpenseDetailDialog({ expense, groupId, members, currentUserId, 
   return (
     <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) { setEditing(false); setConfirmingVoid(false); } }}>
       <DialogTrigger asChild>
-        <button type="button" className="flex w-full flex-col gap-4 rounded-2xl border bg-card p-4 text-left shadow-sm transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:items-center sm:justify-between sm:p-5">
-          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-            <div className="flex size-12 shrink-0 flex-col items-center justify-center rounded-xl bg-muted text-center leading-tight">
-              <span className="text-xs font-medium uppercase text-muted-foreground">{format(new Date(expense.date), "MMM")}</span>
-              <span className="text-lg font-bold">{format(new Date(expense.date), "dd")}</span>
-            </div>
-            <div className="min-w-0">
-              <p className="truncate font-medium">{expense.title}</p>
-              <p className="text-sm font-medium">{formatMinorUnitCurrency(expense.totalMinor, expense.currency)}</p>
-              <p className="text-xs text-muted-foreground">Open expense details</p>
-            </div>
+        <button type="button" className="ledger-entry">
+          <LedgerArt name={expense.categoryName || expense.title} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-bold">{expense.title}</p>
+            <p className="text-xs text-muted-foreground">
+              {format(new Date(expense.date), "MMM d")} · {formatMinorUnitCurrency(expense.totalMinor, expense.currency)}
+            </p>
+            <span className="sr-only">Open expense details</span>
           </div>
           <ExpensePosition expense={expense} currentUserId={currentUserId} />
         </button>
@@ -72,7 +70,7 @@ export function ExpenseDetailDialog({ expense, groupId, members, currentUserId, 
             <DialogTitle>{current.title}</DialogTitle>
             <Badge variant={current.voidedAt ? "destructive" : "secondary"}>{current.voidedAt ? "Voided" : "Active"}</Badge>
           </div>
-          <DialogDescription>{formatMinorUnitCurrency(current.totalMinor, current.currency)} · {format(new Date(current.date), "PPP")}</DialogDescription>
+          <DialogDescription><strong className="display text-2xl text-foreground">{formatMinorUnitCurrency(current.totalMinor, current.currency)}</strong> · {format(new Date(current.date), "PPP")}</DialogDescription>
         </DialogHeader>
 
         {editing && !isArchived ? (
@@ -127,7 +125,7 @@ function ExpensePosition({ expense, currentUserId }: { expense: ExpenseResponse;
   const net = paid - allocated;
   const zero = BigInt(0);
   const label = net > zero ? "You lent" : net < zero ? "You owe" : paid > zero || allocated > zero ? "Settled up" : "Not involved";
-  return <div className="border-t pt-3 sm:border-0 sm:pt-0 sm:text-right"><p className={net > zero ? "text-xs font-medium text-emerald-600" : net < zero ? "text-xs font-medium text-destructive" : "text-xs text-muted-foreground"}>{label}</p>{net !== zero ? <p className="font-bold tabular-nums">{formatMinorUnitCurrency((net < zero ? -net : net).toString(), expense.currency)}</p> : null}</div>;
+  return <div className="max-w-[40%] text-right [overflow-wrap:anywhere]"><p className={net > zero ? "text-xs font-medium text-positive" : net < zero ? "text-xs font-medium text-destructive" : "text-xs text-muted-foreground"}>{label}</p>{net !== zero ? <p className="font-bold tabular-nums">{formatMinorUnitCurrency((net < zero ? -net : net).toString(), expense.currency)}</p> : null}</div>;
 }
 
 function ExpenseEditForm({ expense, members, groupId, onCancel, onSaved }: { expense: ExpenseResponse; members: Member[]; groupId: string; onCancel: () => void; onSaved: () => void }) {
@@ -218,10 +216,10 @@ function ExpenseEditForm({ expense, members, groupId, onCancel, onSaved }: { exp
     onError: (error) => toast.error(error instanceof Error ? error.message : "Failed to update expense"),
   });
 
-  return <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); mutation.mutate(); }}>
+  return <form className="expense-edit space-y-5" onSubmit={(event) => { event.preventDefault(); mutation.mutate(); }}>
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label="Description"><Input aria-label="Description" value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
-      <Field label="Amount"><Input aria-label="Amount" inputMode="decimal" value={amount} onChange={(event) => {
+      <Field label="Amount"><Input className="amount-input" aria-label="Amount" inputMode="decimal" value={amount} onChange={(event) => {
         const value = event.target.value;
         setAmount(value);
         const payerIds = Object.keys(payers);

@@ -1,6 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useReducedMotion } from "framer-motion";
+import { Amount, LedgerArt } from "@/components/ui/ledger-art";
 import { useState } from "react";
 import { fetchAnalyticsApi } from "@/lib/api-analytics";
 import { fetchGroups } from "@/lib/api-groups";
@@ -14,6 +16,7 @@ import { BarChart3, Wallet, CreditCard, PieChart } from "lucide-react";
 import { Input } from "@/components/ui/input";
 
 export default function AnalyticsPage() {
+  const reduceMotion = useReducedMotion();
   const [groupId, setGroupId] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -83,7 +86,7 @@ export default function AnalyticsPage() {
     <div className="space-y-6 sm:space-y-8">
       {header}
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="analysis-totals grid gap-4 sm:grid-cols-3">
         <Card className="shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-extrabold">Personal spending · {data.currency}</CardTitle>
@@ -91,7 +94,7 @@ export default function AnalyticsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold tabular-nums text-foreground sm:text-3xl">
-              {formatMinorUnitCurrency(data.personalSpendingMinor, data.currency)}
+              <Amount value={formatMinorUnitCurrency(data.personalSpendingMinor, data.currency)} />
             </div>
             <p className="mt-1 text-xs text-muted-foreground">Your assigned expense allocations</p>
           </CardContent>
@@ -119,7 +122,7 @@ export default function AnalyticsPage() {
             <div className="text-2xl font-bold tabular-nums text-foreground sm:text-3xl">
               {formatMinorUnitCurrency(data.totalGroupExpensesMinor, data.currency)}
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">Total volume across all your groups</p>
+            <p className="mt-1 text-xs text-muted-foreground">Expenses in the selected period</p>
           </CardContent>
         </Card>
       </div>
@@ -133,9 +136,9 @@ export default function AnalyticsPage() {
           <div className="mt-4 h-64 w-full min-w-0 sm:h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={monthlyChartData}>
-                <XAxis dataKey="month" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
+                <XAxis dataKey="month" stroke="var(--muted-foreground)" fontSize={12} tickLine={false} axisLine={false} />
                 <YAxis
-                  stroke="#888888"
+                  stroke="var(--muted-foreground)"
                   fontSize={12}
                   tickLine={false}
                   axisLine={false}
@@ -144,10 +147,10 @@ export default function AnalyticsPage() {
                     data.currency,
                   )}
                 />
-                <Tooltip cursor={{ fill: "var(--muted)" }} contentStyle={{ borderRadius: "10px", border: "1px solid var(--border)", background: "var(--card)", color: "var(--foreground)" }} formatter={(_value, _name, item) => formatMinorUnitCurrency(item.dataKey === "Personal" ? item.payload.personalSpendingMinor : item.payload.groupTotalMinor, data.currency)} />
-                <Legend />
-                <Bar dataKey="Personal" name="Your share" fill="var(--chart-1)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-                <Bar dataKey="GroupTotal" name="Group total" fill="var(--chart-2)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <Tooltip cursor={{ fill: "var(--muted)" }} contentStyle={{ borderRadius: "16px", boxShadow: "var(--lift)", padding: "12px 16px", border: "1px solid var(--border)", background: "var(--card)", color: "var(--foreground)" }} formatter={(_value, _name, item) => formatMinorUnitCurrency(item.dataKey === "Personal" ? item.payload.personalSpendingMinor : item.payload.groupTotalMinor, data.currency)} />
+                <Legend iconType="circle" iconSize={10} wrapperStyle={{ fontSize: 13, paddingTop: 12 }} />
+                <Bar dataKey="Personal" name="Your share" fill="var(--chart-1)" maxBarSize={54} radius={[10, 10, 2, 2]} isAnimationActive={reduceMotion === false} animationDuration={420} />
+                <Bar dataKey="GroupTotal" name="Group total" fill="var(--chart-2)" maxBarSize={54} radius={[10, 10, 2, 2]} isAnimationActive={reduceMotion === false} animationDuration={420} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -167,12 +170,12 @@ export default function AnalyticsPage() {
               data.categoryBreakdown.map((cat) => (
                 <div key={cat.categoryId || "uncategorized"} className="space-y-1">
                   <div className="flex items-center justify-between text-sm font-medium">
-                    <span>{cat.categoryName}</span>
+                    <span className="flex items-center gap-2"><LedgerArt name={cat.categoryName} />{cat.categoryName}</span>
                     <span>{formatMinorUnitCurrency(cat.totalMinor, data.currency)}</span>
                   </div>
                   <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                     <div
-                      className="h-full bg-primary"
+                      className="category-fill h-full rounded-full bg-primary"
                       style={{ width: `${(cat.percentageBps / 100).toFixed(1)}%` }}
                     />
                   </div>
@@ -192,14 +195,15 @@ export default function AnalyticsPage() {
               <p className="text-sm text-muted-foreground">No active groups.</p>
             ) : (
               data.groupBreakdown.map((g) => (
-                <div key={g.groupId} className="flex items-center justify-between border-b pb-3 last:border-0 last:pb-0">
+                <div key={g.groupId} className="flex items-center gap-3 border-b pb-3 last:border-0 last:pb-0">
+                  <LedgerArt name={g.groupName} group />
                   <div>
                     <p className="font-medium text-sm">{g.groupName}</p>
                     <p className="text-xs text-muted-foreground">
                       Total group volume: {formatMinorUnitCurrency(g.totalExpensesMinor, data.currency)}
                     </p>
                   </div>
-                  <div className="text-right font-bold text-sm text-foreground">
+                  <div className="ml-auto text-right font-bold text-sm text-foreground">
                     {formatMinorUnitCurrency(g.personalSpendingMinor, data.currency)}
                   </div>
                 </div>

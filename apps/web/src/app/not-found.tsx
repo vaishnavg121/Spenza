@@ -6,7 +6,7 @@ export default function NotFound() {
   return (
     <div className="flex min-h-dvh items-center justify-center bg-muted/30 p-4">
       <div className="w-full max-w-md rounded-2xl border bg-card p-6 text-center shadow-sm sm:p-8">
-        <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+        <div className="mx-auto empty-stamp">
           <SearchX className="size-6" aria-hidden="true" />
         </div>
         <p className="mt-5 text-sm font-medium text-muted-foreground">404</p>

@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "Terms | Spenza" };
 
 export default function TermsPage() {
   return (
-    <main className="mx-auto max-w-2xl space-y-6 px-5 py-12 leading-7 sm:px-8">
+    <main className="policy-page mx-auto max-w-2xl space-y-6 px-5 py-12 leading-7 sm:px-8">
       <Link href="/" className="font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring">Back to Spenza</Link>
       <h1 className="text-3xl font-semibold tracking-tight">Terms</h1>
       <p>Spenza helps you track shared expenses and record repayments. Your group arranges and completes payments separately. Confirm the amount, currency, and recipient before paying.</p>

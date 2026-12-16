@@ -19,7 +19,7 @@ export default function GlobalError({
   return (
     <div className="flex min-h-dvh items-center justify-center bg-muted/30 p-4">
       <div className="w-full max-w-md rounded-2xl border bg-card p-6 text-center shadow-sm sm:p-8">
-        <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+        <div className="mx-auto empty-stamp">
           <AlertTriangle className="size-6" aria-hidden="true" />
         </div>
         <h1 className="mt-5 text-xl font-semibold">Something went wrong</h1>

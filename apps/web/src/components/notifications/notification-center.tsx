@@ -79,7 +79,7 @@ export function NotificationCenter() {
                 key={notification.id}
                 render={notification.link?.startsWith("/dashboard/") ? <Link href={notification.link} /> : undefined}
                 className={`flex flex-col items-start gap-1 p-3 cursor-pointer ${
-                  !notification.isRead ? "bg-muted/40 font-medium" : ""
+                  !notification.isRead ? "bg-accent/60 font-medium border-l-4 border-primary" : ""
                 }`}
                 onClick={() => {
                   if (!notification.isRead) {
@@ -89,7 +89,7 @@ export function NotificationCenter() {
               >
                 <span className="text-sm">{notification.title}</span>
                 <span className="text-xs text-muted-foreground line-clamp-2">{notification.body}</span>
-                <span className="text-[10px] text-muted-foreground mt-1">
+                <span className="text-xs text-muted-foreground mt-1">
                   {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}
                 </span>
               </DropdownMenuItem>

@@ -18,7 +18,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { HandCoins } from "lucide-react";
+import { ArrowRight, HandCoins } from "lucide-react";
 import { formatMinorUnitCurrency } from "@/lib/money";
 import { useOffline } from "@/components/pwa/offline-banner";
 
@@ -95,11 +95,16 @@ export function SettleUpDialog({
         <DialogHeader>
           <DialogTitle>Settle Up</DialogTitle>
           <DialogDescription>
-            Record a repayment after it happens. Spenza only records the payment.
+            Record a repayment you’ve already made. Spenza won’t move money.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-5 py-4">
-          <div className="rounded-2xl border bg-accent/55 p-4 text-center">
+          <div className="rounded-2xl bg-positive-surface p-5 text-center">
+            <div aria-hidden="true" className="payment-path">
+              <span>{debtorName.slice(0, 2).toUpperCase()}</span>
+              <ArrowRight />
+              <span>{creditorName.slice(0, 2).toUpperCase()}</span>
+            </div>
             <p className="text-lg font-extrabold tracking-tight">{debtorName} pays {creditorName}</p>
             <p className="mt-1 text-sm text-muted-foreground">
               Outstanding: {formatMinorUnitCurrency(suggestion.amountMinor, currency)}
@@ -109,6 +114,7 @@ export function SettleUpDialog({
             <Label htmlFor={`settlement-amount-${suggestion.senderId}-${suggestion.receiverId}`}>Payment amount ({currency})</Label>
             <Input
               id={`settlement-amount-${suggestion.senderId}-${suggestion.receiverId}`}
+              className="amount-input"
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
               inputMode="decimal"

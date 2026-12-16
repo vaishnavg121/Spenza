@@ -42,7 +42,7 @@ export function GroupExpenseList({ groupId, currentUserId, isArchived, members }
   }
 
   return (
-    <div className="space-y-4">
+    <div className="expense-journal">
       {expenses.map((expense) => <ExpenseDetailDialog key={expense.id} expense={expense} groupId={groupId} currentUserId={currentUserId} isArchived={isArchived} members={members.map((member) => ({ id: member.userId, name: member.user.name, image: member.user.image ?? null }))} />)}
     </div>
   );

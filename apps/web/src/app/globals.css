@@ -396,3 +396,53 @@ body, header, aside, [data-slot="card"], .workspace-panel {
   .workspace-row { gap: .55rem; font-size: .86rem; }
   .workspace-row > strong { font-size: .98rem; }
 }
+
+.composer-form, .composer-intro { display: grid; gap: 1rem; min-width: 0; }
+.composer-form > * { min-width: 0; }
+.composer-intro { background: var(--accent); border-radius: 1.3rem; padding: 1rem; }
+.composer-intro input { min-width: 0; }
+input.amount-input {
+  height: 3.8rem; font: 750 clamp(1.8rem,4vw,2.4rem) var(--display);
+  font-variant-numeric: tabular-nums; letter-spacing: -.035em;
+}
+.composer-payer [aria-expanded] { color: var(--primary); min-height: 2.75rem; margin-top: .3rem; }
+.composer-payer details { margin-bottom: .5rem; border-bottom: 1px dashed var(--input); }
+.composer-payer fieldset, .participant-list, .expense-edit, .payment-path { animation: arrive .32s var(--enter); }
+.participant-list { margin-top: 1.25rem; }
+.participant-list > div { min-height: 3.55rem; border-bottom: 1px solid var(--border); }
+.participant-list button[aria-pressed=false] [data-slot="avatar"] { opacity: .55; }
+.participant-list [role="checkbox"] { height: 1.25rem; width: 1.25rem; border-radius: .4rem; }
+.participant-list [data-slot="avatar-fallback"] { background: var(--iris); color: var(--ink); font-weight: 800; }
+.participant-list > div:nth-child(odd) [data-slot="avatar-fallback"] { background: var(--butter); }
+.composer-form section { background: var(--positive-surface); border: none; border-radius: 1rem; }
+.composer-form section:has(.text-destructive) { background: var(--negative-surface); }
+.composer-form [data-slot="dialog-footer"] { margin: .25rem 0 0; padding: .75rem 0 0; background: transparent; }
+.expense-journal { padding-inline: 1rem; border-radius: 1.3rem; background: var(--card); }
+.ledger-entry { display: flex; width: 100%; gap: .85rem; text-align: left; align-items: center; min-height: 5rem; padding-block: .65rem; }
+.ledger-entry + .ledger-entry { border-top: 1px solid var(--border); }
+.ledger-entry:hover { background-color: var(--muted); scale: 1.006; }
+.ledger-entry:active { scale: .985; }
+.payment-path { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-bottom: .8rem; }
+.payment-path span { display: grid; place-items: center; width: 3.65rem; height: 3.65rem; border-radius: 50%; background: var(--butter); color: var(--ink); font: 750 1.25rem var(--display); }
+.payment-path span:last-child { background: var(--seafoam); }
+.analysis-totals [data-slot="card"]:first-child { background: var(--iris); color: var(--ink); }
+.analysis-totals [data-slot="card"]:first-child :is(p,div,svg) { color: inherit; }
+.analysis-totals [data-slot="card-title"] { font: 750 .88rem var(--font-sans); letter-spacing: 0; }
+.analysis-totals .tabular-nums { font-family: var(--display); overflow-wrap: anywhere; }
+.category-fill { transition: width .4s var(--enter); }
+.policy-page h1 { font-size: clamp(3rem,7vw,5rem); color: var(--primary); line-height: 1; }
+.policy-page h2 { margin-top: 2.5rem; font-size: 1.45rem; }
+.policy-page p { color: var(--muted-foreground); }
+@media (width >= 46rem) {
+  .composer-form { grid-template-columns: minmax(0,1fr) minmax(0,1.1fr); gap: 1.25rem 1.65rem; align-items: start; }
+  .composer-split { grid-column: 2; grid-row: 1 / 3; }
+  .composer-form [data-slot="dialog-footer"], .composer-form section { grid-column: 1 / -1; }
+  .composer-form section ul { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .4rem 2rem; }
+}
+@media (width < 40rem) {
+  [data-slot="dialog-content"].composer { height: 100dvh; max-height: 100dvh; border-radius: 0; padding: max(1.2rem,env(safe-area-inset-top)) 1rem max(1.2rem,env(safe-area-inset-bottom)); align-content: start; }
+  .ledger-entry { gap: .55rem; }
+  .ledger-entry .ledger-art { width: 2.35rem; }
+  .expense-journal { padding-inline: .7rem; }
+  .participant-list > div { gap: .4rem; }
+}
