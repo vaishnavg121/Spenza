@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { ArrowUpRight, Search, Users } from "lucide-react";
+import { LedgerArt } from "@/components/ui/ledger-art";
 import Link from "next/link";
 import { Input } from "@/components/ui/input";
 
@@ -28,7 +29,7 @@ export default function GroupsPage() {
     <div className="space-y-6 sm:space-y-8">
       <PageHeader
         title="Groups"
-        description="Manage your shared expenses and the people you share them with."
+        description="Find a shared tab or start a new one."
         action={<CreateGroupDialog />}
       />
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -72,18 +73,10 @@ export default function GroupsPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {visibleGroups?.map((group) => (
-            <Link key={group.id} href={`/dashboard/groups/${group.id}`} className="group block h-full rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+            <Link key={group.id} href={`/dashboard/groups/${group.id}`} className="group group-link block h-full rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
               <Card className="group-tile h-full gap-5 overflow-hidden transition-colors group-hover:border-primary/50">
                 <CardHeader className="flex min-w-0 flex-row items-start gap-3 space-y-0">
-                  <Avatar className="size-12 shrink-0 rounded-xl">
-                    {group.imageUrl ? (
-                      <AvatarImage src={group.imageUrl} alt={group.name} />
-                    ) : (
-                      <AvatarFallback className="rounded-xl bg-accent font-extrabold text-accent-foreground">
-                        {group.name.substring(0, 2).toUpperCase()}
-                      </AvatarFallback>
-                    )}
-                  </Avatar>
+                  {group.imageUrl ? <Avatar className="size-14"><AvatarImage src={group.imageUrl} alt={group.name} /></Avatar> : <LedgerArt group name={group.name} />}
                   <div className="min-w-0 flex-1 space-y-1">
                     <CardTitle className="line-clamp-1 text-lg font-extrabold tracking-tight">{group.name}</CardTitle>
                     <CardDescription className="line-clamp-1">
@@ -96,7 +89,7 @@ export default function GroupsPage() {
                   <div className="flex items-center justify-between gap-3 border-t pt-4 text-sm">
                     <div className="flex -space-x-2">
                       {group.members.slice(0, 3).map((m: GroupMemberResponse) => (
-                        <Avatar key={m.id} className="h-6 w-6 border-2 border-background">
+                        <Avatar key={m.id} className="h-9 w-9 border-2 border-background">
                           <AvatarImage src={m.user.image || undefined} />
                           <AvatarFallback className="text-[10px]">
                             {m.user.name.substring(0, 2).toUpperCase()}

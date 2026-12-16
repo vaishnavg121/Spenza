@@ -1,5 +1,7 @@
 "use client";
 
+import { fetchGroups } from "@/lib/api-groups";
+import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getFriends, getOutgoingRequests, getPendingRequests, acceptFriendRequest, declineFriendRequest } from "@/lib/api-friends";
 import { AddFriendDialog } from "@/components/friends/add-friend-dialog";
@@ -14,6 +16,7 @@ import { Check, X, Users, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 
 export default function FriendsPage() {
+  const { data: groups } = useQuery({ queryKey: ["groups", false], queryFn: () => fetchGroups() });
   const queryClient = useQueryClient();
 
   const { data: friends, isLoading: friendsLoading, isError: friendsError, refetch: refetchFriends } = useQuery({
@@ -110,6 +113,11 @@ export default function FriendsPage() {
                     <div className="workspace-row-text">
                       <strong>{friend.name}</strong>
                       <span>{friend.email}</span>
+                      <div className="mt-1 flex flex-wrap gap-x-3">
+                        {groups?.filter((group) => group.members.some((member) => member.userId === friend.id)).map((group) => (
+                          <Link key={group.id} className="inline-flex min-h-11 items-center text-xs font-bold text-primary hover:underline" href={`/dashboard/groups/${group.id}`}>{group.name} ↗</Link>
+                        ))}
+                      </div>
                     </div>
                 </div>
               ))}

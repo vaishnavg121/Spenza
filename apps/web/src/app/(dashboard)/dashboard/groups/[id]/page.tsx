@@ -7,6 +7,7 @@ import { fetchProfileApi } from "@/lib/api-profile";
 import { fetchBalancesApi } from "@/lib/api-balances";
 import { formatMinorUnitCurrency } from "@/lib/money";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { LedgerArt } from "@/components/ui/ledger-art";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { AddExpenseDialog } from "@/components/expenses/add-expense-dialog";
 import { AddMemberDialog } from "@/components/groups/add-member-dialog";
@@ -121,15 +122,7 @@ export default function GroupDetailsPage({ params, searchParams }: { params: Pro
       <Link href="/dashboard/groups" className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-extrabold text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring"><ArrowLeft className="size-4" aria-hidden="true" />All groups</Link>
       <div className="group-banner flex flex-col gap-5 rounded-2xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-          <Avatar className="size-14 shrink-0 rounded-2xl border sm:size-16">
-            {group.imageUrl ? (
-              <AvatarImage src={group.imageUrl} alt={group.name} />
-            ) : (
-              <AvatarFallback className="rounded-xl bg-accent text-xl font-extrabold text-accent-foreground">
-                {group.name.substring(0, 2).toUpperCase()}
-              </AvatarFallback>
-            )}
-          </Avatar>
+          {group.imageUrl ? <Avatar className="size-14"><AvatarImage src={group.imageUrl} alt={group.name} /></Avatar> : <LedgerArt group name={group.name} />}
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h1 className="break-words text-[clamp(1.65rem,4vw,2.55rem)] font-extrabold leading-tight tracking-[-0.06em]">{group.name}</h1>
@@ -166,9 +159,9 @@ export default function GroupDetailsPage({ params, searchParams }: { params: Pro
         </div>
       </div>
 
-      {amount !== undefined ? <div className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 sm:items-center">
+      {amount !== undefined ? <div className="group-position flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3"><span className={`workspace-row-icon ${owes ? "bg-negative-surface text-negative" : "bg-positive-surface text-positive"}`}>{owes ? <ArrowUpRight className="size-4" aria-hidden="true" /> : <ArrowDownLeft className="size-4" aria-hidden="true" />}</span><div><p className="text-sm text-muted-foreground">Your balance</p><p className="font-extrabold">{amount === BigInt(0) ? "You’re settled up" : owes ? "You owe" : "You are owed"}</p></div></div>
-        <p className="break-all text-xl font-extrabold tabular-nums sm:text-right">{formatMinorUnitCurrency(String(owes ? -amount : amount), group.currency)}</p>
+        <p className="amount-roll display break-all text-3xl font-extrabold tabular-nums sm:text-right">{formatMinorUnitCurrency(String(owes ? -amount : amount), group.currency)}</p>
       </div> : null}
 
       <Tabs defaultValue="expenses" className="w-full">
