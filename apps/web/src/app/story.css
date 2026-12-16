@@ -109,3 +109,17 @@
   .table-orbit { inset-inline: -8%; }
   .receipt-pals { width: 35%; bottom: -3%; }
 }
+
+.example-repayment {
+  width: 100%; min-height: 2.85rem; display: flex; align-items: center; gap: .55rem;
+  border-bottom: 1px dashed var(--border);
+}
+.example-tick {
+  display: grid; place-items: center; height: 1.35rem; width: 1.35rem;
+  border: 1.5px solid var(--primary); border-radius: 50%;
+}
+.example-repayment[aria-pressed=true] .example-tick {
+  color: var(--ink); background: var(--seafoam); border-color: transparent;
+  animation: arrive .35s var(--spring);
+}
+.example-repayment[aria-pressed=true] span:last-child { text-decoration: line-through; color: var(--muted-foreground); }

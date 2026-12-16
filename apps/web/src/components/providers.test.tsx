@@ -4,8 +4,9 @@ import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import { Providers } from "./providers";
 
-const auth = vi.hoisted(() => ({ isLoaded: true, sessionId: "first-session" as string | null }));
+const auth = vi.hoisted(() => ({ pathname: "/dashboard", isLoaded: true, sessionId: "first-session" as string | null }));
 
+vi.mock("next/navigation", () => ({ usePathname: () => auth.pathname }));
 vi.mock("@clerk/nextjs", () => ({ useAuth: () => auth }));
 vi.mock("@/components/pwa/pwa-manager", () => ({ PwaManager: () => null }));
 vi.mock("@/components/ui/sonner", () => ({ Toaster: () => null }));
@@ -47,4 +48,20 @@ it("discards account data when a browser changes sessions or signs out", async (
   } finally {
     await act(() => root.unmount());
   }
+});
+
+it("keeps the public demo mounted through auth initialization and isolates it from account routes", async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  async function renderPage(pathname: string, isLoaded: boolean) {
+    Object.assign(auth, { pathname, isLoaded, sessionId: null });
+    await act(() => root.render(<Providers><button>Example</button></Providers>));
+    return container.querySelector("button");
+  }
+  const example = await renderPage("/", false);
+  expect(example).not.toBeNull();
+  expect(await renderPage("/", true)).toBe(example);
+  expect(await renderPage("/dashboard", true)).not.toBe(example);
+  await act(() => root.unmount());
 });

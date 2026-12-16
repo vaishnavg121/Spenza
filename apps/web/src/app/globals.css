@@ -27,6 +27,7 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -62,7 +63,7 @@
   --seafoam: #a5edcf;
   --shadow: 0 6px 22px #16225508, 0 1px 3px #16225508;
   --lift: 0 14px 36px #16225514, 0 2px 6px #16225508;
-  --color-destructive-foreground: white;
+  --destructive-foreground: #ffffff;
   /* Unit mass spring, stiffness 400 and damping 23, sampled over 480ms. */
   --spring: linear(0,.091,.306,.557,.78,.943,1.041,1.091,1.107,1.096,1.072,1.046,1.022,1.005,.994,.989,.988,.991,.995,.999,1);
   --enter: cubic-bezier(.19,1,.32,1);
@@ -122,6 +123,7 @@
   --accent: #303966;
   --accent-foreground: #e2e6ff;
   --destructive: #ff96ac;
+  --destructive-foreground: #3b091a;
   --border: #343b50;
   --input: #515c76;
   --ring: #a9b9ff;

@@ -18,6 +18,8 @@ const members = [
 
 export function SplitPreview() {
   const [step, setStep] = useState<(typeof steps)[number]["key"]>("split");
+  const [repaid, setRepaid] = useState<string[]>([]);
+  const balance = (members.length - 1 - repaid.length) * 28;
   const previewId = useId();
 
   return (
@@ -49,14 +51,28 @@ export function SplitPreview() {
             {step === "split" && members.map(({ initial, name, role, tone }) => (
               <div key={name} className="preview-person">
                 <span className={`preview-avatar preview-avatar--${tone}`}>{initial}</span>
-                <div className="min-w-0"><p className="font-bold">{name}</p><p className="text-[0.71rem] text-muted-foreground">{role}</p></div>
+                <div className="min-w-0"><p className="font-bold">{name}</p><p className="text-[0.71rem] text-muted-foreground">{repaid.includes(name) ? "Repaid Maya" : role}</p></div>
                 <span className="ml-auto font-extrabold tabular-nums">$28.00</span>
               </div>
             ))}
             {step === "settle" && (
               <div className="min-h-40 px-4 py-3.5">
-                <p className="mb-3 text-xs font-semibold text-muted-foreground">Suggested repayments</p>
-                {members.slice(1).map(({ name }) => <div key={name} className="flex items-center gap-2.5 border-b border-white/10 py-2.5 last:border-0"><Check className="size-4 text-positive" aria-hidden="true" /><span>{name}</span><ArrowRight className="size-3 text-muted-foreground" aria-hidden="true" /><span>Maya</span><span className="ml-auto font-extrabold tabular-nums">$28.00</span></div>)}
+                <p className="mb-1 text-xs font-semibold text-muted-foreground">{balance ? "Suggested repayments" : "All settled"}</p>
+                {members.slice(1).map(({ name }) => {
+                  const paid = repaid.includes(name);
+                  return (
+                    <button type="button" key={name} aria-label={`Record ${name}’s example repayment`}
+                      aria-pressed={paid} className="example-repayment"
+                      onClick={() => setRepaid((previous) => previous.includes(name)
+                        ? previous.filter((person) => person !== name)
+                        : [...previous, name])}>
+                      <span className="example-tick">{paid && <Check aria-hidden="true" className="size-4" />}</span>
+                      {name}<ArrowRight className="size-3 text-muted-foreground" aria-hidden="true" />Maya
+                      <span className="ml-auto font-extrabold tabular-nums">$28.00</span>
+                    </button>
+                  );
+                })}
+                <p className="mt-1 text-xs text-muted-foreground">Tap to record or undo in this example.</p>
               </div>
             )}
           </div>
@@ -64,9 +80,9 @@ export function SplitPreview() {
       </div>
       <Pizza />
       <CoinPair className="receipt-pals" />
-      <div className="preview-balance" aria-label="Before settling, Maya is owed 56 dollars">
+      <div className="preview-balance" aria-live="polite" aria-atomic="true">
         <span className="grid size-9 shrink-0 place-items-center rounded-full bg-black/10"><ArrowDownLeft className="size-4" aria-hidden="true" /></span>
-        <span><span className="block text-[0.68rem] font-bold">Maya is owed</span><span className="block text-[1.3rem] leading-tight font-extrabold tabular-nums">$56.00</span></span>
+        <span><span className="block text-[0.68rem] font-bold">{balance ? "Maya is owed" : "All settled"}</span><span key={balance} className="amount-roll text-[1.3rem] leading-tight font-extrabold tabular-nums">${balance}.00</span></span>
       </div>
     </figure>
   );
