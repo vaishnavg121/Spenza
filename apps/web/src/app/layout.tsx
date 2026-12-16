@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/manrope";
+import "@fontsource-variable/bricolage-grotesque";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Providers } from "@/components/providers";
@@ -62,7 +63,6 @@ export default function RootLayout({
           defaultTheme="system"
           themes={["light", "dark", "oled"]}
           enableSystem
-          disableTransitionOnChange
         >
           <Providers>
             {children}

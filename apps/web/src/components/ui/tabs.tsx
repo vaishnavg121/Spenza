@@ -39,6 +39,7 @@ const tabsListVariants = cva(
 )
 
 function TabsList({
+  children,
   className,
   variant = "default",
   ...props
@@ -49,7 +50,10 @@ function TabsList({
       data-variant={variant}
       className={cn(tabsListVariants({ variant }), className)}
       {...props}
-    />
+    >
+      {children}
+      <TabsPrimitive.Indicator className="selection-track" />
+    </TabsPrimitive.List>
   )
 }
 
