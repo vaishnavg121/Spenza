@@ -1,16 +1,18 @@
 // Spenza Service Worker - PWA Foundation
 // SAFE Caching Only - No Financial Mutations or Private API Caching
 
-const CACHE_NAME = "spenza-pwa-v3";
+const CACHE_NAME = "spenza-pwa-v4";
 
 const PRECACHE_ASSETS = [
   "/offline",
   "/manifest.webmanifest",
-  "/icons/icon-192x192.png",
-  "/icons/icon-512x512.png",
-  "/icons/maskable-icon-512x512.png",
-  "/icons/apple-touch-icon.png",
-  "/icons/icon.svg",
+  "/icons/icon-192x192.png?v=4",
+  "/icons/icon-512x512.png?v=4",
+  "/icons/maskable-icon-192x192.png?v=4",
+  "/icons/maskable-icon-512x512.png?v=4",
+  "/icons/badge.png?v=4",
+  "/icons/apple-touch-icon.png?v=4",
+  "/icons/icon.svg?v=4",
 ];
 
 // Install: Pre-cache static shell assets and offline fallback page
@@ -83,11 +85,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  const publicAsset = PRECACHE_ASSETS.includes(url.pathname) && url.pathname !== "/offline";
+  const publicAsset = PRECACHE_ASSETS.includes(url.pathname + url.search) && url.pathname !== "/offline";
   const compiledAsset = url.pathname.startsWith("/_next/static/") &&
     ["script", "style", "font", "image"].includes(request.destination);
 
-  if (!url.search && (publicAsset || compiledAsset)) {
+  if (publicAsset || (!url.search && compiledAsset)) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
         const cachedResponse = await cache.match(request);
@@ -133,8 +135,8 @@ self.addEventListener("push", (event) => {
     event.waitUntil(
       self.registration.showNotification(title, {
         body,
-        icon: "/icons/icon-192x192.png",
-        badge: "/icons/icon.svg",
+        icon: "/icons/icon-192x192.png?v=4",
+        badge: "/icons/badge.png?v=4",
         data: { url: url.pathname + url.search },
         tag: "spenza-notification", // Deduplicates rapid identical notifications
       })

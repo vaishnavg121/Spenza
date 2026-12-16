@@ -30,6 +30,7 @@ function serviceWorker() {
 
 describe("production service worker", () => {
   it.each([
+    { pathname: "/icons/icon.svg?v=4&token=private", destination: "image" },
     { pathname: "/v1/me" },
     { pathname: "/login?redirect_url=/dashboard", mode: "navigate" },
     { pathname: "/__clerk/v1/client/handshake", mode: "navigate" },
