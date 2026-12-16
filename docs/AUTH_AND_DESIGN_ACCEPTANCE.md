@@ -2,7 +2,11 @@
 
 The redesign uses Clerk’s hosted authentication components inside the Spenza layouts. Clerk controls verification, password reset, OAuth, sessions and verified-email linking. The Express API continues to verify the Clerk token for the configured origin and map its subject to one internal user.
 
-## Release status
+## Current release
+
+The [design release report](DESIGN_RELEASE.md) records the production launch of `84f7627` and supersedes the earlier deployment status below.
+
+## Previous acceptance snapshot
 
 The [protected staging alias](https://spenza-revival-preview-raptors3.vercel.app) serves deployment `dpl_2KaSqnfVboR7vcr2P7npNw4wQatw`, source `81eb86257dd5f81ec9c66cf8633080d821a033d5`. Vercel reports the staging deployment ready and redirects a signed-out request to authentication. The [ready production candidate](https://vercel.com/raptors3/spenza/E7Wbd4UW7LcytDAgJTFw1doeP4RD) is `dpl_E7Wbd4UW7LcytDAgJTFw1doeP4RD`, built from the same source without assigning the public domain. The [public site](https://spenza-nu.vercel.app) serves the accepted `b283ea9` release. The redesign is on Vercel Hobby and uses the existing isolated Supabase Free environments.
 

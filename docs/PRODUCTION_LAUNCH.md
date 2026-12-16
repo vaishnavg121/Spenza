@@ -8,7 +8,7 @@
 | --- | --- |
 | Starting commit | `b325b0d9810b930af6babdcf8e9b7fff3e0f14b1` on local and live GitHub `main` |
 | Working branch | `codex/spenza-production-revival` |
-| Production web | [Spenza public site](https://spenza-nu.vercel.app) resolves to ready deployment `dpl_ApJ82rYyiu57B214G2nNyaC2WcZh`, source `b283ea92434617c1a31d59c13bea7849b630aeda`. It adds the offline recovery fix to the accepted initial public deployment `dpl_D2zpcgyw88Xf5R5N3ztuQUXBMXpm`, source `3f9a160`. |
+| Production web | [Spenza public site](https://spenza-nu.vercel.app) serves `dpl_8F5NNCfkSdLwpkHfDsMGG4PYoEui`, source `84f7627`. The [design release report](DESIGN_RELEASE.md) records the public checks. The preceding web deployment `dpl_ApJ82rYyiu57B214G2nNyaC2WcZh`, source `b283ea9`, is the rollback target. |
 | Existing API | `https://spenza-api-qe6apliefq-el.a.run.app`, Cloud Run `asia-south1`, `/health` returned HTTP 500, 2026-12-13 |
 | Staging web | [Spenza protected preview](https://spenza-revival-preview-raptors3.vercel.app), project `spenza-web-preview`, Vercel staging `dpl_4nLxBczd52NoC2BYCAkmLXcsaLMY`, source `a0ea4a9`. |
 | Staging API | [Protected Vercel API](https://spenza-api-preview-raptors3.vercel.app), Express in Mumbai on Node 24, deployment `dpl_6xDuUhZHdmJ8Q8rxKK1KruR8S1PA`, source `a0ea4a9`. |
