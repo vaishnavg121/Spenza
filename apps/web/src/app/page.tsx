@@ -16,7 +16,7 @@ export default function Home() {
       <header className="marketing-header">
         <nav aria-label="Main" className="marketing-width flex min-h-[4.6rem] items-center justify-between gap-2 py-2 sm:gap-5">
           <SpenzaBrand className="text-[1.55rem]" />
-          <a href="#how-it-works" className="marketing-nav-link hidden sm:inline-flex">How it works</a>
+          <a href="#how-it-works" className="marketing-nav-link ml-auto hidden sm:inline-flex">How it works</a>
           <div className="flex shrink-0 items-center gap-2 sm:gap-4">
             <Link href="/login" className="marketing-nav-link">Log in</Link>
             <Link href="/signup" className="marketing-cta marketing-cta--header">Get started<ArrowUpRight className="hidden size-3.5 sm:block" aria-hidden="true" /></Link>
@@ -28,11 +28,11 @@ export default function Home() {
         <section className="marketing-hero">
           <div className="marketing-width marketing-hero-grid">
             <div className="min-w-0">
-              <h1>Split expenses.<br /> <span>Skip the math.</span></h1>
-              <p className="marketing-intro">A shared ledger for dinners, trips, and life together. Track who paid, see what you owe, and settle when you’re ready.</p>
+              <h1>Split the bill.<br /> <span>Keep the fun.<svg viewBox="0 0 440 24" aria-hidden="true"><path d="M6 18Q166 -1 434 12Q227 7 75 22" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" /></svg></span></h1>
+              <p className="marketing-intro">From Friday dinners to weekends away, see who paid, split each expense and keep track of who owes what.</p>
               <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3 sm:mt-9">
                 <Link href="/signup" className="marketing-cta">Create an account<ArrowRight className="size-[1.05rem]" aria-hidden="true" /></Link>
-                <a href="#how-it-works" className="marketing-nav-link">Explore Spenza</a>
+                <a href="#how-it-works" className="marketing-nav-link">See how it works</a>
               </div>
             </div>
             <SplitPreview />
@@ -40,7 +40,7 @@ export default function Home() {
         </section>
 
         <section id="how-it-works" aria-labelledby="feature-heading" className="marketing-width marketing-features scroll-mt-4">
-          <h2 id="feature-heading">From shared bill to settled.</h2>
+          <h2 id="feature-heading">One tab for the whole table.</h2>
           <ul className="marketing-feature-grid">
             {features.map(({ icon: Icon, title, copy }) => (
               <li key={title}>

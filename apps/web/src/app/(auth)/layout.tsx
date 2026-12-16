@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ArrowDownLeft, ArrowRight, Check } from "lucide-react";
+import { CoinPair } from "@/components/marketing/table-art";
 import { SpenzaBrand } from "@/components/layout/spenza-brand";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
@@ -8,12 +8,9 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       <aside className="auth-story hidden lg:flex">
         <SpenzaBrand className="text-[1.65rem]" />
         <div className="auth-story-content">
+          <CoinPair className="auth-pals" />
           <p className="auth-story-title">Good company.<br /><span>Clear balances.</span></p>
-          <p>Keep the dinner bill, the weekend away, and the household budget in their own shared groups.</p>
-          <div className="auth-story-ledger" aria-hidden="true">
-            <div className="flex items-center gap-3"><span className="auth-story-incoming"><ArrowDownLeft className="size-5" /></span><div><p>Weekend in Porto</p><span>Example balance</span></div><strong className="ml-auto">€56.00</strong></div>
-            <div className="auth-story-payment"><Check className="size-4" /><span>Jules</span><ArrowRight className="size-3" /><span>Maya</span><strong className="ml-auto">€28.00</strong></div>
-          </div>
+          <p>One place for shared bills, from a quick coffee to the rent.</p>
         </div>
       </aside>
 
