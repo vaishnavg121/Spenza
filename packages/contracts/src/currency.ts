@@ -1,1 +1,2 @@
-export const SUPPORTED_GROUP_CURRENCIES = ["USD", "EUR", "GBP", "INR", "SGD", "AUD", "CAD"] as const;
+export const SUPPORTED_GROUP_CURRENCIES = ["INR", "USD", "EUR", "GBP", "SGD", "AUD", "CAD"] as const;
+export const DEFAULT_CURRENCY = "INR" satisfies (typeof SUPPORTED_GROUP_CURRENCIES)[number];

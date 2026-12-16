@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { AnalyticsQuery } from "@spenza/contracts";
+import { DEFAULT_CURRENCY, type AnalyticsQuery } from "@spenza/contracts";
 
 export type CategorySpendingItem = {
   categoryId: string | null;
@@ -52,7 +52,7 @@ export function resolveAnalyticsCurrency(currencies: string[]): string {
   if (uniqueCurrencies.length > 1) {
     throw new AnalyticsCurrencyMismatchError();
   }
-  return uniqueCurrencies[0] ?? "USD";
+  return uniqueCurrencies[0] ?? DEFAULT_CURRENCY;
 }
 
 export class PrismaAnalyticsRepository implements AnalyticsRepository {
@@ -76,7 +76,7 @@ export class PrismaAnalyticsRepository implements AnalyticsRepository {
         personalSpendingMinor: 0n,
         totalContributedMinor: 0n,
         totalGroupExpensesMinor: 0n,
-        currency: "USD",
+        currency: DEFAULT_CURRENCY,
         categoryBreakdown: [],
         monthlyTrends: getEmptyMonthlyTrends(),
         groupBreakdown: [],
@@ -90,7 +90,7 @@ export class PrismaAnalyticsRepository implements AnalyticsRepository {
           personalSpendingMinor: 0n,
           totalContributedMinor: 0n,
           totalGroupExpensesMinor: 0n,
-          currency: "USD",
+          currency: DEFAULT_CURRENCY,
           categoryBreakdown: [],
           monthlyTrends: getEmptyMonthlyTrends(),
           groupBreakdown: [],

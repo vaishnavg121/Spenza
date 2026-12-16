@@ -115,6 +115,7 @@ export function SettleUpDialog({
             <Input
               id={`settlement-amount-${suggestion.senderId}-${suggestion.receiverId}`}
               className="amount-input"
+              placeholder={formatMinorUnitCurrency("0", currency)}
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
               inputMode="decimal"

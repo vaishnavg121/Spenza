@@ -69,12 +69,13 @@ export default function ActivityPage() {
 
   const getActivityText = (activity: ActivityItem) => {
     const details = activity.details || {};
+    // A missing historical currency must never inherit today’s creation default.
+    const currency = typeof details.currency === "string" ? details.currency : undefined;
     switch (activity.action) {
       case "EXPENSE_ADDED": {
         const title = typeof details.title === "string" ? details.title : "Expense";
         const totalMinor = typeof details.totalMinor === "string" ? details.totalMinor : undefined;
-        const currency = typeof details.currency === "string" ? details.currency : "USD";
-        const amountStr = totalMinor ? formatMinorUnitCurrency(totalMinor, currency) : "";
+        const amountStr = totalMinor && currency ? formatMinorUnitCurrency(totalMinor, currency) : "";
         return `added expense "${title}"${amountStr ? ` for ${amountStr}` : ""}`;
       }
       case "EXPENSE_UPDATED": {
@@ -87,14 +88,12 @@ export default function ActivityPage() {
       }
       case "SETTLEMENT_MADE": {
         const amountMinor = typeof details.amountMinor === "string" ? details.amountMinor : undefined;
-        const currency = typeof details.currency === "string" ? details.currency : "USD";
-        const amountStr = amountMinor ? formatMinorUnitCurrency(amountMinor, currency) : "";
+        const amountStr = amountMinor && currency ? formatMinorUnitCurrency(amountMinor, currency) : "";
         return `recorded payment${amountStr ? ` of ${amountStr}` : ""}`;
       }
       case "SETTLEMENT_REVERSED": {
         const amountMinor = typeof details.amountMinor === "string" ? details.amountMinor : undefined;
-        const currency = typeof details.currency === "string" ? details.currency : "USD";
-        const amountStr = amountMinor ? formatMinorUnitCurrency(amountMinor, currency) : "";
+        const amountStr = amountMinor && currency ? formatMinorUnitCurrency(amountMinor, currency) : "";
         return `reversed payment${amountStr ? ` of ${amountStr}` : ""}`;
       }
       case "GROUP_CREATED": {

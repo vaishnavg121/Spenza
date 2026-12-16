@@ -4,7 +4,7 @@ export type EditableProfile = Pick<User, "name" | "username" | "phone" | "curren
 export interface IdentityRepository {
   findByClerkSubjectId(subject: string): Promise<User | null>;
   findLegacyCandidatesByEmail(email: string): Promise<User[]>;
-  createUser(input: Pick<User, "id" | "name" | "email" | "clerkSubjectId" | "emailVerified">): Promise<User>;
+  createUser(input: Pick<User, "id" | "name" | "email" | "clerkSubjectId" | "emailVerified" | "currency">): Promise<User>;
   syncVerifiedEmail(id: string, email: string): Promise<User>;
   updateProfile(userId: string, input: Partial<EditableProfile>): Promise<User>;
 }

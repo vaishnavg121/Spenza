@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { SUPPORTED_GROUP_CURRENCIES } from "@spenza/contracts/currency";
+import { DEFAULT_CURRENCY, SUPPORTED_GROUP_CURRENCIES } from "@spenza/contracts/currency";
 import { useQuery } from "@tanstack/react-query";
 import { fetchExpenseSearchApi } from "@/lib/api-search";
 import { formatMinorUnitCurrency, parseAmountToMinorUnit } from "@/lib/money";
@@ -15,7 +15,7 @@ import { format } from "date-fns";
 
 export default function SearchPage() {
   const [query, setQuery] = useState("");
-  const [currency, setCurrency] = useState("");
+  const [currency, setCurrency] = useState<string>(DEFAULT_CURRENCY);
   const [minAmount, setMinAmount] = useState("");
   const [maxAmount, setMaxAmount] = useState("");
 
@@ -66,11 +66,11 @@ export default function SearchPage() {
 
         <div className="grid gap-1.5">
           <label htmlFor="search-min" className="text-sm font-medium">Minimum amount</label>
-          <Input id="search-min" inputMode="decimal" disabled={!currency} value={minAmount} onChange={(event) => setMinAmount(event.target.value)} />
+          <Input id="search-min" inputMode="decimal" placeholder={currency ? formatMinorUnitCurrency("0", currency) : undefined} disabled={!currency} value={minAmount} onChange={(event) => setMinAmount(event.target.value)} />
         </div>
         <div className="grid gap-1.5">
           <label htmlFor="search-max" className="text-sm font-medium">Maximum amount</label>
-          <Input id="search-max" inputMode="decimal" disabled={!currency} value={maxAmount} onChange={(event) => setMaxAmount(event.target.value)} />
+          <Input id="search-max" inputMode="decimal" placeholder={currency ? formatMinorUnitCurrency("0", currency) : undefined} disabled={!currency} value={maxAmount} onChange={(event) => setMaxAmount(event.target.value)} />
         </div>
         {!currency ? <p className="text-sm text-muted-foreground sm:col-span-3">Choose a currency to filter by amount.</p> : null}
       </div>

@@ -47,6 +47,22 @@ describe("money utils", () => {
       expect(formatMinorUnitCurrency("12345", "INR")).toBe("₹123.45");
     });
 
+    it.each([
+      ["1", "₹0.01"],
+      ["100000", "₹1,000.00"],
+      ["12500000", "₹1,25,000.00"],
+      ["1234567899", "₹1,23,45,678.99"],
+      ["123456789012345678901", "₹12,34,56,78,90,12,34,56,789.01"],
+    ])("groups %s paise without rounding", (paise, display) => {
+      expect(formatMinorUnitCurrency(paise, "INR")).toBe(display);
+    });
+
+    it("keeps the editable amount and other currencies unchanged", () => {
+      expect(formatMinorUnitToAmount("12500001")).toBe("125000.01");
+      expect(formatMinorUnitCurrency("12500001", "EUR")).toBe("€125000.01");
+      expect(formatMinorUnitCurrency("12500001", "USD")).toBe("$125000.01");
+    });
+
     it("labels currencies without a configured symbol", () => {
       expect(formatMinorUnitCurrency("12345", "JPY")).toBe("JPY 123.45");
     });

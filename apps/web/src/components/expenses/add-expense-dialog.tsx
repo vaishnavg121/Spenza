@@ -46,7 +46,8 @@ import {
   formatBasisPoints,
   previewExpenseSplit,
 } from "@/lib/expense-input";
-import { formatMinorUnitCurrency, formatMinorUnitToAmount, parseAmountToMinorUnit } from "@/lib/money";
+import { DEFAULT_CURRENCY } from "@spenza/contracts/currency";
+import { formatMinorUnitCurrency, parseAmountToMinorUnit } from "@/lib/money";
 import { useOffline } from "@/components/pwa/offline-banner";
 
 type Member = {
@@ -64,7 +65,7 @@ interface AddExpenseDialogProps {
   onClose?: () => void;
 }
 
-export function AddExpenseDialog({ groupId, members, currentUserId, currency = "USD", defaultOpen = false, onClose }: AddExpenseDialogProps) {
+export function AddExpenseDialog({ groupId, members, currentUserId, currency = DEFAULT_CURRENCY, defaultOpen = false, onClose }: AddExpenseDialogProps) {
   const isOffline = useOffline();
   const [open, setOpen] = useState(defaultOpen);
   const [multiplePayers, setMultiplePayers] = useState(false);
@@ -220,7 +221,7 @@ export function AddExpenseDialog({ groupId, members, currentUserId, currency = "
                         <Input
                             type="text"
                             inputMode="decimal"
-                            placeholder="0.00"
+                            placeholder={formatMinorUnitCurrency("0", currency)}
                             className="amount-input min-h-13 bg-card text-xl font-extrabold tabular-nums"
                             {...field}
                         />
@@ -303,7 +304,7 @@ export function AddExpenseDialog({ groupId, members, currentUserId, currency = "
                 {members.map((member) => (
                   <label key={member.id} className="grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-3 text-sm">
                     <span className="truncate">{member.name}</span>
-                    <Input aria-label={`${member.name} paid`} inputMode="decimal" placeholder="0.00" value={payerAmounts[member.id] ?? ""} onChange={(event) => setPayerAmounts((amounts) => ({ ...amounts, [member.id]: event.target.value }))} />
+                    <Input aria-label={`${member.name} paid`} inputMode="decimal" placeholder={formatMinorUnitCurrency("0", currency)} value={payerAmounts[member.id] ?? ""} onChange={(event) => setPayerAmounts((amounts) => ({ ...amounts, [member.id]: event.target.value }))} />
                   </label>
                 ))}
               </fieldset>
@@ -388,6 +389,7 @@ export function AddExpenseDialog({ groupId, members, currentUserId, currency = "
                                                 inputMode="decimal"
                                                 className="h-10 w-24 text-right"
                                                 disabled={!splits[index]?.isSelected}
+                                                placeholder={formatMinorUnitCurrency("0", currency)}
                                                 aria-label={`${member.name} exact amount`}
                                                 {...inputField}
                                              />
@@ -456,7 +458,7 @@ export function AddExpenseDialog({ groupId, members, currentUserId, currency = "
                   <div className="flex flex-wrap justify-between gap-2 border-t pt-3 text-sm font-medium">
                      <span>Total Selected:</span>
                      <span className={exactTotalMinor !== null && exactTotalMinor === expenseTotalMinor ? "text-emerald-500" : "text-destructive"}>
-                        {currency} {exactTotalMinor === null ? "Invalid" : formatMinorUnitToAmount(exactTotalMinor)} / {currency} {expenseTotalMinor === null ? "Invalid" : formatMinorUnitToAmount(expenseTotalMinor)}
+                        {exactTotalMinor === null ? "Invalid" : formatMinorUnitCurrency(exactTotalMinor, currency)} / {expenseTotalMinor === null ? "Invalid" : formatMinorUnitCurrency(expenseTotalMinor, currency)}
                      </span>
                   </div>
                )}

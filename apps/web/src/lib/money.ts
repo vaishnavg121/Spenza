@@ -49,7 +49,12 @@ const CURRENCY_PREFIXES: Readonly<Record<string, string>> = {
   USD: "$",
 };
 
+const indianGrouping = new Intl.NumberFormat("en-IN", { useGrouping: true });
+
 export function formatMinorUnitCurrency(minorUnitStr: string, currency: string): string {
   const prefix = CURRENCY_PREFIXES[currency] ?? `${currency} `;
-  return `${prefix}${formatMinorUnitToAmount(minorUnitStr)}`;
+  const amount = formatMinorUnitToAmount(minorUnitStr);
+  if (currency !== "INR") return prefix + amount;
+  const [rupees, paise] = amount.split(".");
+  return `${prefix}${indianGrouping.format(BigInt(rupees))}.${paise}`;
 }

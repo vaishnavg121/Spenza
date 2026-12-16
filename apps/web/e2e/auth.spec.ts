@@ -13,15 +13,15 @@ test('walks through the example expense, split and repayments', async ({ page })
   await expect(preview.getByText('Paid by', { exact: true })).toBeVisible();
   await preview.getByRole('button', { name: 'Settle', exact: true }).click();
   await expect(preview.getByText('Suggested repayments', { exact: true })).toBeVisible();
-  await expect(preview.getByText('$28.00', { exact: true })).toHaveCount(2);
+  await expect(preview.getByText('₹28.00', { exact: true })).toHaveCount(2);
   const jules = preview.getByRole('button', { name: /Record Jules/ });
   await jules.click();
   await expect(jules).toHaveAttribute('aria-pressed', 'true');
   await preview.getByRole('button', { name: /Record Noah/ }).click();
-  await expect(preview.getByText('$0.00', { exact: true })).toBeVisible();
+  await expect(preview.getByText('₹0.00', { exact: true })).toBeVisible();
   await jules.click();
   await expect(jules).toHaveAttribute('aria-pressed', 'false');
-  await expect(preview.getByText('$28.00', { exact: true })).toHaveCount(3);
+  await expect(preview.getByText('₹28.00', { exact: true })).toHaveCount(3);
 });
 
 test('redirects unauthenticated user to login', async ({ page }) => {

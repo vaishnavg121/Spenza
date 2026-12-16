@@ -135,6 +135,17 @@ describe("Group & Membership API Endpoints", () => {
     });
   });
 
+  it.each([
+    [{}, "INR"],
+    [{ currency: "usd" }, "USD"],
+    [{ currency: "EUR" }, "EUR"],
+  ] as const)("resolves a new group's currency from %j", async (input, expected) => {
+    vi.mocked(service.createGroup).mockResolvedValue({ ...mockGroupResponse, currency: expected });
+    const res = await request(app("clerk_user_1")).post("/v1/groups").send({ name: "Trip", ...input });
+    expect(res.status).toBe(201);
+    expect(service.createGroup).toHaveBeenCalledWith("internal_clerk_user_1", { name: "Trip", currency: expected });
+  });
+
   it.each(["AED", "JPY"])("rejects group creation in an unsupported ledger currency (%s)", async (currency) => {
     const result = await request(app("clerk_user_1")).post("/v1/groups").send({ name: "Goa Trip", currency });
     expect(result.status).toBe(400);

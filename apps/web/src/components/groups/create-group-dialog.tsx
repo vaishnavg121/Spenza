@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { SUPPORTED_GROUP_CURRENCIES } from "@spenza/contracts/currency";
+import { DEFAULT_CURRENCY, SUPPORTED_GROUP_CURRENCIES } from "@spenza/contracts/currency";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -51,7 +51,7 @@ export function CreateGroupDialog() {
     defaultValues: {
       name: "",
       description: "",
-      currency: "USD",
+      currency: DEFAULT_CURRENCY,
     },
   });
 

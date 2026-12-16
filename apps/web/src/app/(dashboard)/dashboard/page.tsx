@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_CURRENCY } from "@spenza/contracts/currency";
 import { useState } from "react";
 import { CoinPair } from "@/components/marketing/table-art";
 import { Amount, LedgerArt } from "@/components/ui/ledger-art";
@@ -72,7 +73,7 @@ function activityTitle(activity: ActivityItem) {
 }
 
 export default function DashboardPage() {
-  const [currency, setCurrency] = useState("");
+  const [currency, setCurrency] = useState<string>(DEFAULT_CURRENCY);
   const { data: profile } = useQuery({ queryKey: ["profile"], queryFn: fetchProfileApi });
   const { data, isLoading, isError, refetch } = useQuery({ queryKey: ["dashboard-data"], queryFn: fetchDashboardApi });
   const { data: groups } = useQuery({ queryKey: ["groups", false], queryFn: () => fetchGroups() });

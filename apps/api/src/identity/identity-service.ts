@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY } from "@spenza/contracts";
 import type { User } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import type { IdentityRepository } from "./identity-repository.js";
@@ -32,6 +33,7 @@ export class IdentityService {
         clerkSubjectId: identity.clerkSubjectId,
         email: identity.primaryVerifiedEmail,
         emailVerified: true,
+        currency: DEFAULT_CURRENCY,
         name: identity.displayName?.trim() || "Spenza user",
       });
       return { kind: "resolved", user };

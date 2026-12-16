@@ -16,7 +16,7 @@ describe("IdentityService", () => {
    });
    expect(repository.syncVerifiedEmail).toHaveBeenCalledWith(user.id, email);
  });
- it("creates a user only when no legacy candidate exists", async()=>{const r=repo(); await new IdentityService(r).resolve(identity); expect(r.createUser).toHaveBeenCalledWith(expect.objectContaining({clerkSubjectId:"user_1"}));});
+ it("creates a user only when no legacy candidate exists", async()=>{const r=repo(); await new IdentityService(r).resolve(identity); expect(r.createUser).toHaveBeenCalledWith(expect.objectContaining({clerkSubjectId:"user_1",currency:"INR"}));});
  it("does not link an email candidate", async()=>{const r=repo(); vi.mocked(r.findLegacyCandidatesByEmail).mockResolvedValue([user]); expect((await new IdentityService(r).resolve(identity)).kind).toBe("legacy-reconciliation-required"); expect(r.createUser).not.toHaveBeenCalled();});
  it("re-reads safely after a unique race", async()=>{const r=repo(); vi.mocked(r.createUser).mockRejectedValue({code:"P2002"}); vi.mocked(r.findByClerkSubjectId).mockResolvedValueOnce(null).mockResolvedValueOnce(user); expect((await new IdentityService(r).resolve(identity)).kind).toBe("resolved");});
  it("fails closed when a race cannot be resolved", async()=>{const r=repo(); vi.mocked(r.createUser).mockRejectedValue({code:"P2002"}); await expect(new IdentityService(r).resolve(identity)).rejects.toBeInstanceOf(IdentityConflictError);});

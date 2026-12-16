@@ -219,7 +219,7 @@ function ExpenseEditForm({ expense, members, groupId, onCancel, onSaved }: { exp
   return <form className="expense-edit space-y-5" onSubmit={(event) => { event.preventDefault(); mutation.mutate(); }}>
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label="Description"><Input aria-label="Description" value={title} onChange={(event) => setTitle(event.target.value)} /></Field>
-      <Field label="Amount"><Input className="amount-input" aria-label="Amount" inputMode="decimal" value={amount} onChange={(event) => {
+      <Field label="Amount"><Input className="amount-input" aria-label="Amount" placeholder={formatMinorUnitCurrency("0", expense.currency)} inputMode="decimal" value={amount} onChange={(event) => {
         const value = event.target.value;
         setAmount(value);
         const payerIds = Object.keys(payers);
@@ -235,7 +235,7 @@ function ExpenseEditForm({ expense, members, groupId, onCancel, onSaved }: { exp
           <Checkbox checked={member.id in payers} onCheckedChange={(checked) => setPayerSelected(member.id, checked === true)} />
           <span className="truncate">{member.name}</span>
         </label>
-        {member.id in payers ? <Input className="w-28" inputMode="decimal" value={payers[member.id]}
+        {member.id in payers ? <Input className="w-28" inputMode="decimal" placeholder={formatMinorUnitCurrency("0", expense.currency)} value={payers[member.id]}
           onChange={(event) => setPayers((current) => ({ ...current, [member.id]: event.target.value }))}
           aria-label={`Amount paid by ${member.name}`} /> : null}
       </div>)}
@@ -262,6 +262,7 @@ function ExpenseEditForm({ expense, members, groupId, onCancel, onSaved }: { exp
           <span className="truncate">{member.name}</span>
         </label>
         {splitMode !== "EQUAL" && selectedIds.has(member.id) ? <Input className="w-28"
+          placeholder={splitMode === "EXACT" ? formatMinorUnitCurrency("0", expense.currency) : undefined}
           inputMode={splitMode === "SHARES" ? "numeric" : "decimal"} value={splitValues[member.id] ?? ""}
           onChange={(event) => setSplitValues((current) => ({ ...current, [member.id]: event.target.value }))}
           aria-label={`${splitLabels[splitMode]} for ${member.name}`} /> : null}

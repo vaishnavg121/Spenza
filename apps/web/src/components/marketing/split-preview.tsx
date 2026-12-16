@@ -2,16 +2,16 @@
 
 import { CoinPair, Pizza } from "./table-art";
 import { useId, useState } from "react";
-import { ArrowDownLeft, ArrowRight, Check, CircleDollarSign, Receipt, Users } from "lucide-react";
+import { ArrowDownLeft, ArrowRight, Check, IndianRupee, Receipt, Users } from "lucide-react";
 
 const steps = [
   { key: "expense", label: "Expense", icon: Receipt },
   { key: "split", label: "Split", icon: Users },
-  { key: "settle", label: "Settle", icon: CircleDollarSign },
+  { key: "settle", label: "Settle", icon: IndianRupee },
 ] as const;
 
 const members = [
-  { initial: "M", name: "Maya", role: "Paid $84.00", tone: "lilac" },
+  { initial: "M", name: "Maya", role: "Paid ₹84.00", tone: "lilac" },
   { initial: "J", name: "Jules", role: "Owes Maya", tone: "lime" },
   { initial: "N", name: "Noah", role: "Owes Maya", tone: "peach" },
 ] as const;
@@ -27,12 +27,12 @@ export function SplitPreview() {
       <figcaption id={previewId} className="sr-only">Example workspace</figcaption>
       <div className="table-orbit" aria-hidden="true" />
       <div className="preview-window">
-        <div className="preview-toolbar"><span>Example workspace</span><span>USD</span></div>
+        <div className="preview-toolbar"><span>Example workspace</span><span>INR</span></div>
         <div className="preview-body">
           <div className="flex min-w-0 items-center gap-3">
             <span className="preview-group-icon grid size-11 shrink-0 place-items-center"><Receipt className="size-5" aria-hidden="true" /></span>
             <div className="min-w-0"><p className="text-xs text-muted-foreground">Friday dinners</p><p className="truncate text-[1.16rem] font-extrabold tracking-tight">Dinner at Mercado</p></div>
-            <div className="ml-auto shrink-0 text-right"><p className="text-xs text-muted-foreground">Total</p><p className="text-[1.35rem] font-extrabold tabular-nums">$84.00</p></div>
+            <div className="ml-auto shrink-0 text-right"><p className="text-xs text-muted-foreground">Total</p><p className="text-[1.35rem] font-extrabold tabular-nums">₹84.00</p></div>
           </div>
           <div data-selected={step} className="preview-tabs" role="group" aria-label="Explore the example expense">
             {steps.map(({ key, label, icon: Icon }) => <button key={key} aria-pressed={step === key} onClick={() => setStep(key)} type="button"><Icon className="size-3.5" aria-hidden="true" />{label}</button>)}
@@ -52,7 +52,7 @@ export function SplitPreview() {
               <div key={name} className="preview-person">
                 <span className={`preview-avatar preview-avatar--${tone}`}>{initial}</span>
                 <div className="min-w-0"><p className="font-bold">{name}</p><p className="text-[0.71rem] text-muted-foreground">{repaid.includes(name) ? "Repaid Maya" : role}</p></div>
-                <span className="ml-auto font-extrabold tabular-nums">$28.00</span>
+                <span className="ml-auto font-extrabold tabular-nums">₹28.00</span>
               </div>
             ))}
             {step === "settle" && (
@@ -68,7 +68,7 @@ export function SplitPreview() {
                         : [...previous, name])}>
                       <span className="example-tick">{paid && <Check aria-hidden="true" className="size-4" />}</span>
                       {name}<ArrowRight className="size-3 text-muted-foreground" aria-hidden="true" />Maya
-                      <span className="ml-auto font-extrabold tabular-nums">$28.00</span>
+                      <span className="ml-auto font-extrabold tabular-nums">₹28.00</span>
                     </button>
                   );
                 })}
@@ -82,7 +82,7 @@ export function SplitPreview() {
       <CoinPair className="receipt-pals" />
       <div className="preview-balance" aria-live="polite" aria-atomic="true">
         <span className="grid size-9 shrink-0 place-items-center rounded-full bg-black/10"><ArrowDownLeft className="size-4" aria-hidden="true" /></span>
-        <span><span className="block text-[0.68rem] font-bold">{balance ? "Maya is owed" : "All settled"}</span><span key={balance} className="amount-roll text-[1.3rem] leading-tight font-extrabold tabular-nums">${balance}.00</span></span>
+        <span><span className="block text-[0.68rem] font-bold">{balance ? "Maya is owed" : "All settled"}</span><span key={balance} className="amount-roll text-[1.3rem] leading-tight font-extrabold tabular-nums">₹{balance}.00</span></span>
       </div>
     </figure>
   );

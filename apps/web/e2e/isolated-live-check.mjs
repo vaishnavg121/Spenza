@@ -63,6 +63,7 @@ async function actor(browser, index, invitePath='/dashboard') {
  const profile = ok(await call(page, '/v1/me'), 'real JWT profile');
  assert.equal(profile.email, email);
  assert.equal(profile.emailVerified, true);
+ assert.equal(profile.currency, 'INR');
  return { page, id: profile.id, email };
 }
 
@@ -82,7 +83,13 @@ async function main() {
    assert.equal(denied.status, 401, 'the API must reject a Clerk session from an unapproved web origin');
    console.log('Real Clerk JWT accepted by the configured API and denied by an API with a different authorized party');
   }
-  const group = ok(await call(a.page, '/v1/groups', 'POST', { name: `${tag} restaurant`, currency: 'INR' }), 'create group');
+  assert.equal(ok(await call(a.page, '/v1/analytics'), 'empty analytics').currency, 'INR');
+  await a.page.goto(localWeb + '/dashboard/groups');
+  await a.page.getByRole('button', { name: 'Create Group', exact: true }).first().click();
+  await expect(a.page.getByRole('dialog').getByRole('combobox')).toContainText('INR');
+  await a.page.keyboard.press('Escape');
+  const group = ok(await call(a.page, '/v1/groups', 'POST', { name: `${tag} restaurant` }), 'create group');
+  assert.equal(group.currency, 'INR');
   const base = `/v1/groups/${group.id}`;
   const invite = ok(await call(a.page, `${base}/invites`, 'POST', {}), 'create invite');
   const invitePath = `/join/${encodeURIComponent(invite.token)}`;
@@ -97,7 +104,29 @@ async function main() {
   const rest = await createActors(browser, [3, 4, 5]);
   const [c,d,e] = rest;
   ok(await call(c.page, `/v1/group-invites/${encodeURIComponent(invite.token)}/accept`, 'POST', {}), 'C accepts invite');
-  ok(await call(d.page, '/v1/groups', 'POST', { name: `${tag} separate`, currency: 'USD' }), 'unrelated group');
+  const separate = ok(await call(d.page, '/v1/groups', 'POST', { name: `${tag} separate`, currency: 'USD' }), 'unrelated group');
+  assert.equal(ok(await call(d.page, '/v1/groups/' + separate.id), 'read explicit currency').currency, 'USD');
+  assert.equal(ok(await call(d.page, '/v1/analytics'), 'USD analytics').currency, 'USD');
+  await d.page.goto(localWeb + '/dashboard/groups');
+  await d.page.getByRole('button', { name: 'Create Group', exact: true }).first().click();
+  const create = d.page.getByRole('dialog');
+  await create.getByLabel('Group Name').fill('Weekend in Goa');
+  const groupResponse = d.page.waitForResponse(r => r.url().endsWith('/v1/groups') && r.request().method() === 'POST');
+  await create.getByRole('button', { name: 'Create Group' }).click();
+  const newGroup = (await (await groupResponse).json()).data;
+  assert.equal(newGroup.currency, 'INR');
+  for (const [target, symbol] of [[separate, '$'], [newGroup, '₹']]) {
+   await d.page.goto(localWeb + '/dashboard/groups/' + target.id);
+   await d.page.getByRole('button', { name: 'Add Expense', exact: true }).click();
+   const draft = d.page.getByRole('dialog');
+   const input = draft.getByLabel('Amount', { exact: true });
+   await expect(input).toHaveAttribute('placeholder', symbol + '0.00');
+   await input.fill('125000.01');
+   await expect(draft.getByRole('region', { name: 'Allocation preview' })).toContainText(symbol === '₹' ? '₹1,25,000.01' : '$125000.01');
+   await d.page.keyboard.press('Escape');
+   assert.equal(ok(await call(d.page, '/v1/groups/' + target.id), 'read unchanged group').currency, target.currency);
+  }
+  console.log('Profile, group form, omitted group currency and empty analytics default to INR. Explicit USD is preserved.');
   const deniedGroup = await call(e.page, base);
   assert.equal(deniedGroup.status, 404);
   assert.equal(deniedGroup.code, 'NOT_FOUND');
@@ -240,7 +269,7 @@ async function main() {
   await b.page.goto(`${localWeb}/dashboard/search`);
   await b.page.getByLabel('Search expenses').fill(tag);
   const currencyFilter = b.page.getByLabel('Currency', { exact: true });
-  await currencyFilter.selectOption('INR');
+  await expect(b.page.getByLabel('Minimum amount')).toHaveAttribute('placeholder', '₹0.00');
   await expect(currencyFilter).toHaveValue('INR');
   await b.page.getByRole('link', { name: `${tag} one minor unit` }).waitFor();
   await b.page.getByLabel('Minimum amount').fill('999');
